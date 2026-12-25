@@ -1,0 +1,12 @@
+# Real recognition and personal models (install on a GPU machine). Needs ffmpeg on PATH.
+-r requirements.txt
+torch
+transformers>=4.40
+peft>=0.10
+accelerate
+librosa
+soundfile
+numpy
+jiwer
+pandas
+matplotlib

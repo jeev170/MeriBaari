@@ -1,0 +1,18 @@
+# Render Blueprint — one-click Docker deploy with automatic HTTPS (required for microphones).
+# Connect your GitHub repo on https://dashboard.render.com -> New -> Blueprint.
+services:
+  - type: web
+    name: meribaari
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: MERIBAARI_TEACHER_PIN
+        value: "424242" # Change this in Render Dashboard -> Environment before sharing!
+      - key: MERIBAARI_ASR
+        value: demo
+      - key: MERIBAARI_COOKIE_SECURE
+        value: "1"
+      # Note: On Render's free tier, /data resets when the service sleeps/redeploys.
+      # For persistent school deployments, upgrade to Starter and attach a disk mounted at /data.

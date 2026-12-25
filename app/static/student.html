@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8fafc">
+<title>MeriBaari — Accessible Classroom Voice Platform</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 44V20l16 14 16-14v24' fill='none' stroke='%2314b8a6' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="logo-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
+      </span>
+      <span class="brand-title">MeriBaari</span>
+      <span class="brand-badge">for Schools</span>
+    </a>
+
+    <nav class="nav-links" id="publicNav" aria-label="Product overview">
+      <a href="#how-it-works">How it works</a>
+      <a href="#governance">For Schools &amp; Privacy</a>
+    </nav>
+
+    <div class="top-actions">
+      <span id="who" class="tag ok" hidden></span>
+      <button class="ghost small" id="themeToggle" type="button" aria-pressed="false">High contrast</button>
+      <a class="btn dark-cta small" id="teacherLink" href="/teacher">Teacher Portal</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="demo" class="banner" hidden role="status">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span><strong>Demo Mode:</strong> Recognition is scripted so schools can preview the end-to-end classroom workflow without a GPU.</span>
+  </div>
+
+  <!-- ==================== INSTITUTIONAL LANDING + STUDENT SIGN IN ==================== -->
+  <section id="login" hidden>
+    <div class="landing-hero">
+      <div>
+        <div class="kicker"><span class="kicker-dot" aria-hidden="true"></span> Assistive Speech Platform for Inclusive Classrooms</div>
+        <h1>Give every student with speech differences <span>the floor.</span></h1>
+        <p class="landing-sub">MeriBaari pairs personalised Whisper speech adaptation with real-time <strong>Hold My Turn</strong> classroom coordination — helping students with dysarthria participate confidently, on their own words and at their own pace.</p>
+        <div class="hero-metrics">
+          <div>
+            <div class="hm-val">Per-Student LoRA</div>
+            <div class="hm-lbl">Lightweight voice adapter trained on each learner's own recordings</div>
+          </div>
+          <div>
+            <div class="hm-val">Two-Way Live Sync</div>
+            <div class="hm-lbl">Instant teacher alerts &amp; student "class is waiting" reassurance</div>
+          </div>
+          <div>
+            <div class="hm-val">100% Student Words</div>
+            <div class="hm-lbl">Nothing is spoken or stored until the student taps to confirm</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="portal-card">
+        <div class="portal-card-head">
+          <div class="section-label">Student Sign In</div>
+          <h2>Join your classroom</h2>
+          <p class="muted" style="font-size:0.86rem">Enter the 6-character personal code provided by your teacher.</p>
+        </div>
+        <label for="code">Personal sign-in code</label>
+        <input id="code" class="code-input" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="ABC123">
+        <div class="err" id="loginErr" role="alert"></div>
+        <button class="big go" id="loginBtn" type="button" style="width:100%;margin-top:8px;min-height:60px;font-size:1.05rem">Sign in to class</button>
+
+        <div class="portal-divider">Educators &amp; Administrators</div>
+        <a class="btn sec" href="/teacher" style="width:100%">Open Teacher Portal →</a>
+      </div>
+    </div>
+
+    <!-- Product Architecture Showcase -->
+    <div class="landing-section" id="how-it-works">
+      <div class="section-head">
+        <div class="section-label">Classroom Workflow</div>
+        <h2>Being understood is not enough if nobody waits.</h2>
+        <p class="muted">Designed with speech-inclusion principles so technology supports classroom dignity instead of rushing the learner.</p>
+      </div>
+
+      <div class="showcase-grid">
+        <div class="feature-card">
+          <div class="section-label" style="margin:0">01 · Classroom Pacing</div>
+          <h3>Real-time "Hold My Turn"</h3>
+          <p>One tap notifies the teacher's dashboard immediately without raising a voice. When the teacher holds the floor, the student's screen lights up live so they can breathe and respond without pressure.</p>
+          <div class="mini-ui" aria-hidden="true">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span class="mini-pill amber">● Teacher Alert: Meera has something to say</span>
+              <span class="mini-pill teal">✓ Student Screen: Your teacher is holding your turn</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="section-label" style="margin:0">02 · Voice Personalisation</div>
+          <h3>Per-Student Whisper LoRA</h3>
+          <p>Students record short classroom phrases once. Teachers build a small per-student LoRA adapter with one click, adapting Whisper to that learner's unique speech patterns while keeping the base model untouched.</p>
+          <div class="mini-ui" aria-hidden="true">
+            <div class="mini-compare">
+              <div class="mini-row"><span class="muted" style="font-size:0.74rem">General model</span><span>"plants need light..."</span></div>
+              <div class="mini-row good"><span>Personal adapter</span><span>"Photosynthesis"</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="section-label" style="margin:0">03 · Learner Agency</div>
+          <h3>Her Words Only</h3>
+          <p>MeriBaari never auto-submits, completes, or rewrites a student's answer with AI. Recognition returns clear candidate buttons — the student stays in full control and taps the exact words they meant.</p>
+          <div class="mini-ui" aria-hidden="true">
+            <div class="mini-compare">
+              <div class="mini-row good"><span>1. The green pigment is chlorophyll.</span><span>Tap ✓</span></div>
+              <div class="mini-row"><span class="muted" style="font-size:0.74rem">None of these, try again</span><span>0 stored</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Institutional Governance & Privacy for Schools -->
+    <div class="landing-section" id="governance">
+      <div class="section-head">
+        <div class="section-label">Built for Schools &amp; Districts</div>
+        <h2>Consent, privacy, and accessibility from day one.</h2>
+        <p class="muted">Self-hostable via Docker with strict data boundaries designed for minor learners and institutional review.</p>
+      </div>
+
+      <div class="gov-grid">
+        <div class="gov-item">
+          <span class="gov-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span>
+          <h4>Recorded Guardian Consent</h4>
+          <p>Student profiles cannot be created or recorded without explicit recorded consent from the student and guardian.</p>
+        </div>
+        <div class="gov-item">
+          <span class="gov-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span>
+          <h4>One-Click Full Erasure</h4>
+          <p>Teachers can permanently wipe a student's recordings, answers, turn logs, and personal LoRA weights immediately.</p>
+        </div>
+        <div class="gov-item">
+          <span class="gov-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg></span>
+          <h4>Zero Audio Shared Externally</h4>
+          <p>Student audio and confirmed answers stay local on your school server — never sent to external language models.</p>
+        </div>
+        <div class="gov-item">
+          <span class="gov-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+          <h4>Accessible by Design</h4>
+          <p>Large touch targets, full keyboard navigation, screen-reader live regions, 200% zoom, and high-contrast dark mode.</p>
+        </div>
+      </div>
+
+      <footer class="site-footer">
+        <span><strong>MeriBaari</strong> — Accessible Learning Classroom Platform</span>
+        <span>Learning aid, not therapy or diagnosis · Self-hosted Docker ready</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ==================== SIGNED-IN STUDENT WORKSPACE (CALM & FOCUSED) ==================== -->
+  <div class="container-narrow" style="padding:0">
+    <!-- Home -->
+    <section id="home" hidden>
+      <div class="student-hero">
+        <div>
+          <div class="section-label" style="color:#5eead4">Student Workspace</div>
+          <h1 id="homeGreeting">Ready for class?</h1>
+          <p class="muted" style="max-width:46ch;margin-bottom:18px">Hear the question, tap Hold My Turn so your teacher knows to wait, speak at your own pace, and tap the answer you meant.</p>
+          <div class="row">
+            <button class="big hold" id="toClass" type="button" style="flex:1 1 250px">
+              <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+              Answer a question
+            </button>
+            <span id="modelTag" class="tag" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.2)">General model</span>
+          </div>
+        </div>
+        <div class="ring-box" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-track" cx="60" cy="60" r="48"/>
+            <circle class="ring-fill" id="ringFill" cx="60" cy="60" r="48" stroke-dasharray="301.59" stroke-dashoffset="301.59"/>
+          </svg>
+          <div class="ring-label">
+            <strong id="ringNum">0/40</strong>
+            <span id="ringSub">clips</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento-2">
+        <div class="card" id="enrolCard">
+          <div class="card-header">
+            <div>
+              <div class="section-label">Voice Training</div>
+              <h2>Teach MeriBaari your voice</h2>
+            </div>
+            <span id="enrolPct" class="tag">0/40</span>
+          </div>
+          <p class="muted" id="enrolText"></p>
+          <div class="bar" aria-hidden="true" style="margin:14px 0 18px"><div id="enrolBar" style="width:0"></div></div>
+          <button class="sec" id="toEnrol" type="button" style="width:100%">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
+            Record sentences
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="section-label">Instant Speak</div>
+          <h2>Quick classroom phrases</h2>
+          <p class="muted" style="margin-top:4px">Tap any tile to speak it aloud right away.</p>
+          <div id="phrases" class="phrases-grid"></div>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end">
+        <button class="sec small" id="logout" type="button">Sign out</button>
+      </div>
+    </section>
+
+    <!-- Enrol -->
+    <section id="enrol" hidden>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="section-label">Voice Training Studio</div>
+            <h2>Record your sentences</h2>
+          </div>
+          <span class="tag ok" id="enrolMsg" aria-live="polite">0 recorded</span>
+        </div>
+        <p class="muted">Tap <strong>Record</strong>, read the sentence aloud in your normal voice, then tap <strong>Stop</strong>. Take your time.</p>
+        <div class="bar" aria-hidden="true" style="margin:12px 0"><div id="enrolStepBar" style="width:0"></div></div>
+        <div class="prompt-box">
+          <div class="section-label" style="margin-bottom:4px">Read aloud</div>
+          <div class="q" id="prompt" aria-live="polite"></div>
+        </div>
+        <div class="rec-viz" aria-hidden="true">
+          <div class="eq" id="enrolEq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="rec-timer" id="enrolTimer">0:00</div>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="big go grow" id="enrolRec" type="button">Record</button>
+          <button class="sec" id="enrolSkip" type="button" style="min-height:88px">Skip</button>
+        </div>
+        <div class="err" id="enrolErr" role="alert"></div>
+      </div>
+      <button class="sec" id="enrolBack" type="button">← Back to home</button>
+    </section>
+
+    <!-- Class -->
+    <section id="class" hidden>
+      <div class="card">
+        <div class="card-header">
+          <div class="row" style="gap:8px">
+            <div class="section-label" style="margin:0">Current Question</div>
+            <span class="tag" id="qCounter" hidden>1 / 1</span>
+          </div>
+          <select id="lessonSel" style="max-width:280px" aria-label="Lesson"></select>
+        </div>
+        <div class="q" id="question" aria-live="polite"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="sec small" id="readQ" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            Hear question
+          </button>
+          <button class="sec small" id="nextQ" type="button">Next question →</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <button class="big hold grow" id="holdBtn" type="button">
+            <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+            Hold my turn
+          </button>
+          <button class="big go grow" id="speakBtn" type="button">
+            <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
+            Speak
+          </button>
+        </div>
+        <div class="rec-viz" aria-hidden="true">
+          <div class="eq" id="classEq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="rec-timer" id="classTimer">0:00</div>
+        </div>
+        <div id="turnBanner" class="turn-banner" hidden aria-live="assertive"></div>
+        <div class="muted" id="status" aria-live="polite" style="margin-top:10px;font-weight:600"></div>
+        <div class="err" id="err" role="alert"></div>
+      </div>
+
+      <div class="card" id="candCard" hidden>
+        <div class="section-label">Your Words Only</div>
+        <h2 id="candHead" style="margin-bottom:4px">Tap what you meant</h2>
+        <p class="muted" style="margin-bottom:10px">Nothing is spoken or sent to your teacher until you tap one option.</p>
+        <div id="cands"></div>
+        <div id="general" class="general" hidden></div>
+        <button class="sec" id="retry" type="button" style="width:100%;margin-top:6px">None of these, try again</button>
+      </div>
+
+      <div class="student-hero" id="doneCard" hidden style="display:block">
+        <div class="section-label" style="color:#5eead4">Sent to your teacher</div>
+        <div class="muted">Your confirmed answer</div>
+        <div class="final" id="final"></div>
+        <button class="hold small" id="replayAns" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          Read aloud again
+        </button>
+      </div>
+
+      <button class="sec" id="classBack" type="button">← Back to home</button>
+    </section>
+  </div>
+</main>
+
+<script src="/static/common.js"></script>
+<script src="/static/student.js"></script>
+</body></html>

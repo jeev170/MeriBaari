@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8fafc">
+<title>MeriBaari — Teacher Portal</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 44V20l16 14 16-14v24' fill='none' stroke='%2314b8a6' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="teacher-body">
+
+<!-- ==================== SIGNED-OUT TEACHER PORTAL LOGIN ==================== -->
+<div id="loginShell" hidden>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="logo-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
+        </span>
+        <span class="brand-title">MeriBaari</span>
+        <span class="brand-badge">Teacher Portal</span>
+      </a>
+      <div class="top-actions">
+        <button class="ghost small" id="themeToggleLogin" type="button">High contrast</button>
+        <a class="btn sec small" href="/">Student app</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="demoLogin" class="banner" hidden role="status">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span><strong>Demo Mode:</strong> Recognition is scripted and personal models cannot be built. Start with <code>MERIBAARI_ASR=whisper</code> for real recognition.</span>
+    </div>
+
+    <section id="login" class="landing-hero">
+      <div>
+        <div class="kicker"><span class="kicker-dot" aria-hidden="true"></span> Educator Command Center</div>
+        <h1>Coordinate inclusive classrooms <span>in real time.</span></h1>
+        <p class="landing-sub">Receive instant turn alerts when students need the floor, onboard learners with recorded guardian consent, build personalised Whisper voice adapters, and export classroom participation records.</p>
+        <div class="hero-metrics">
+          <div>
+            <div class="hm-val">Live SSE Feed</div>
+            <div class="hm-lbl">Instant Hold My Turn alerts &amp; confirmed answer stream</div>
+          </div>
+          <div>
+            <div class="hm-val">Guardian Consent</div>
+            <div class="hm-lbl">Enforced before any student audio can be recorded</div>
+          </div>
+          <div>
+            <div class="hm-val">Full Data Control</div>
+            <div class="hm-lbl">CSV export and permanent one-click student erasure</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="portal-card">
+        <div class="portal-card-head">
+          <div class="section-label">Educator Sign In</div>
+          <h2>Teacher sign in</h2>
+          <p class="muted" style="font-size:0.86rem">Enter your classroom PIN to access the live dashboard.</p>
+        </div>
+        <label for="pin">Teacher PIN</label>
+        <input id="pin" class="code-input" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••••">
+        <div class="err" id="loginErr" role="alert"></div>
+        <button class="big go" id="loginBtn" type="button" style="width:100%;margin-top:8px;min-height:60px;font-size:1.05rem">Sign in to dashboard</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ==================== ENTERPRISE TEACHER SAAS SHELL ==================== -->
+<section id="app" class="app-shell" hidden>
+  <aside class="rail">
+    <a class="rail-brand" href="/teacher">
+      <span class="logo-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
+      </span>
+      <div>
+        <span class="brand-title">MeriBaari</span>
+        <span class="rail-sub">Classroom Portal</span>
+      </div>
+    </a>
+
+    <nav class="rail-nav tabs" role="tablist" aria-label="Teacher dashboard navigation">
+      <div class="rail-section">Workspace</div>
+      <button class="on" type="button" data-t="class" data-title="Live Classroom">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span>Class</span>
+        <span id="tabClassCount" class="tab-count" hidden>0</span>
+      </button>
+      <button type="button" data-t="students" data-title="Student Directory">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Students</span>
+        <span id="tabStudCount" class="tab-count" hidden>0</span>
+      </button>
+      <button type="button" data-t="lessons" data-title="Lesson Library">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Lessons</span>
+      </button>
+    </nav>
+
+    <div class="rail-footer">
+      <div class="rail-trust">
+        <strong>Her words only</strong>
+        Stored answers are strictly the candidates confirmed by each student — never completed or edited by AI.
+      </div>
+      <a class="rail-link" href="/" target="_blank" rel="noopener">Open Student App ↗</a>
+    </div>
+  </aside>
+
+  <div class="shell-main">
+    <header class="shell-header">
+      <div class="row" style="gap:12px">
+        <span class="shell-title" id="shellTitle">Live Classroom</span>
+        <span id="connBadge" class="tag live" hidden><span class="live-dot" aria-hidden="true"></span> Live</span>
+      </div>
+      <div class="top-actions">
+        <button class="ghost small" id="themeToggle" type="button" aria-pressed="false">High contrast</button>
+        <a class="btn sec small" href="/">Student app</a>
+        <button class="sec small" id="logout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main class="shell-content">
+      <div id="demo" class="banner" hidden role="status">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span><strong>Demo Mode:</strong> Recognition is scripted and personal models cannot be built. Start with <code>MERIBAARI_ASR=whisper</code> for real recognition.</span>
+      </div>
+
+      <div id="alerts" aria-live="assertive"></div>
+
+      <!-- CLASS TAB -->
+      <div id="t-class">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Waiting to speak</span><span class="kpi-dot amber"></span></div>
+            <div class="kpi-val" id="kpiWaiting">0</div>
+            <div class="kpi-sub">Active Hold My Turn requests</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Confirmed answers</span><span class="kpi-dot"></span></div>
+            <div class="kpi-val" id="kpiAnswers">0</div>
+            <div class="kpi-sub">Student-confirmed responses</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Enrolled students</span><span class="kpi-dot blue"></span></div>
+            <div class="kpi-val" id="kpiStudents">0</div>
+            <div class="kpi-sub">Active profiles with consent</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><span class="kpi-lbl">Personal models</span><span class="kpi-dot"></span></div>
+            <div class="kpi-val" id="kpiPersonal">0</div>
+            <div class="kpi-sub">Trained LoRA voice adapters</div>
+          </div>
+        </div>
+
+        <div class="bento-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Turn requests</h2>
+              <span class="tag waiting">Real-time queue</span>
+            </div>
+            <div id="holds"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Confirmed answers</h2>
+              <span class="tag ok">Student chosen</span>
+            </div>
+            <div id="answers"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STUDENTS TAB -->
+      <div id="t-students" hidden>
+        <div class="card">
+          <div class="card-header" style="margin-bottom:6px">
+            <div>
+              <div class="section-label" style="margin-bottom:4px">Consent-First Onboarding</div>
+              <h2>Add a student</h2>
+            </div>
+            <span class="tag">Guardian consent required</span>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="sName">Student name</label>
+              <input id="sName" maxlength="60" placeholder="e.g. Meera">
+            </div>
+            <div>
+              <label for="sGuardian">Guardian name (gave consent)</label>
+              <input id="sGuardian" maxlength="80" placeholder="e.g. Priya Sharma">
+            </div>
+          </div>
+          <label class="consent-box">
+            <input type="checkbox" id="sConsent">
+            <span>The student, and a parent or guardian for a minor, agreed to voice recordings being stored to build a personal speech model. They can ask for everything to be deleted at any time.</span>
+          </label>
+          <div class="err" id="sErr" role="alert"></div>
+          <button id="addStudent" type="button" style="margin-top:8px">Add student</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Student roster</h2>
+            <span class="muted" style="font-size:0.82rem">Click any sign-in code to copy · 10+ clips required to train</span>
+          </div>
+          <div class="table-wrap" id="students"></div>
+        </div>
+      </div>
+
+      <!-- LESSONS TAB -->
+      <div id="t-lessons" hidden>
+        <div class="bento-2" style="align-items:start">
+          <div class="card">
+            <div class="section-label">Lesson Builder</div>
+            <h2 style="margin-bottom:6px">Create a lesson</h2>
+            <p class="muted" id="aiNote" style="font-size:0.84rem"></p>
+            <label for="lTitle">Title</label>
+            <input id="lTitle" maxlength="120" placeholder="e.g. Solar System">
+            <label for="lText">Chapter text</label>
+            <textarea id="lText" rows="5" placeholder="Paste 3 or more sentences from your chapter..."></textarea>
+            <label for="lQuestions">Questions (optional, one per line: <code>question | expected answer</code>)</label>
+            <textarea id="lQuestions" rows="4" placeholder="What planet is known as the red planet? | Mars is known as the red planet."></textarea>
+            <p class="muted" style="margin-top:6px;font-size:0.8rem">Without questions, students only get free speaking in class for this lesson.</p>
+            <div class="err" id="lErr" role="alert"></div>
+            <button id="addLesson" type="button" style="margin-top:10px;width:100%">Create lesson</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Lesson library</h2>
+              <span class="tag">Visible to students</span>
+            </div>
+            <div id="lessons"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<script src="/static/common.js"></script>
+<script src="/static/teacher.js"></script>
+</body></html>
