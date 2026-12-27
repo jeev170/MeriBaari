@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeriBaari — Live Side-by-Side Classroom Demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 44V20l16 14 16-14v24' fill='none' stroke='%2314b8a6' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Plus Jakarta Sans", system-ui, sans-serif; background: #0b1220; color: #f8fafc; overflow: hidden; }
+  .bar { height: 56px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.12); background: #0b1220; }
+  .bar-left { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 0.98rem; }
+  .pill { font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.4); }
+  .steps { display: flex; align-items: center; gap: 14px; font-size: 0.78rem; color: #cbd5e1; overflow: hidden; white-space: nowrap; }
+  .steps strong { color: #5eead4; }
+  .back { text-decoration: none; font-size: 0.82rem; font-weight: 700; color: #e2e8f0; padding: 7px 13px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); flex-shrink: 0; }
+  .back:hover { background: rgba(255,255,255,0.14); color: #fff; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 56px); gap: 2px; background: #1e293b; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #f8fafc; }
+  .pane-head { height: 34px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; background: #131f34; color: #e2e8f0; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .pane-head span.dot { color: #5eead4; }
+  iframe { width: 100%; flex: 1; border: 0; background: #f8fafc; }
+  .err { padding: 40px; text-align: center; color: #fecaca; font-weight: 700; }
+  @media (max-width: 720px) {
+    html, body { overflow: auto; }
+    .steps { display: none; }
+    .split { grid-template-columns: 1fr; height: auto; }
+    .pane { min-height: 600px; }
+    iframe { min-height: 566px; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-left">
+    <span>MeriBaari</span>
+    <span class="pill">Live Side-by-Side Demo</span>
+  </div>
+  <div class="steps">
+    <span><strong>1.</strong> Tap <em>Answer a question → Hold my turn</em> (left)</span>
+    <span><strong>2.</strong> Click <em>I am holding their turn</em> (right)</span>
+    <span><strong>3.</strong> Tap <em>Speak → Stop → Confirm</em> (left)</span>
+  </div>
+  <a class="back" href="/">← Back to overview</a>
+</header>
+<div id="mount" class="split">
+  <div class="pane">
+    <div class="pane-head"><span>Student View (Asha)</span><span class="dot">● Live SSE</span></div>
+    <iframe id="fStudent" title="Student Studio" allow="microphone"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-head"><span>Teacher Portal</span><span class="dot">● Live SSE</span></div>
+    <iframe id="fTeacher" title="Teacher Portal"></iframe>
+  </div>
+</div>
+<script>
+(async () => {
+  try {
+    const r = await fetch("/api/demo/bootstrap", { method: "POST", credentials: "same-origin" });
+    if (!r.ok) {
+      const b = await r.json().catch(() => ({}));
+      document.getElementById("mount").outerHTML = `<div class="err">${b.detail || "Demo mode is disabled on this server."} <br><br><a class="back" href="/">Return home</a></div>`;
+      return;
+    }
+    document.getElementById("fStudent").src = "/";
+    document.getElementById("fTeacher").src = "/teacher";
+  } catch (e) {
+    document.getElementById("mount").outerHTML = `<div class="err">Could not start demo session.</div>`;
+  }
+})();
+</script>
+</body></html>

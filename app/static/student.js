@@ -81,6 +81,9 @@ function renderTurnBanner(status) {
 async function boot() {
   S.cfg = await api("/api/config");
   $("demo").hidden = !S.cfg.demo;
+  const db = $("tryDemoBtn");
+  if (db) db.hidden = !S.cfg.demo;
+  initSpeakerExplorer();
   try {
     S.me = await api("/api/student/me");
     connectStudentEvents();
@@ -89,6 +92,34 @@ async function boot() {
     show("login");
     $("code").focus();
   }
+}
+
+const SPK_INFO = {
+  ALL: { img: "/results/graphs/macro_wer_cer_curve.png", badge: "All 8 Speakers · 52 Runs", note: "Balanced 8-speaker macro WER fell 97.19% → 48.66% (−49.9% rel.) and CER fell 63.39% → 32.39% at n=75." },
+  M01: { img: "/results/graphs/M01_learning_curve.png", badge: "M01 · 271.4% → 64.3% WER", note: "Severe baseline (271.4% WER). Personalisation cut WER by 207.1 pp (−76.3% relative) at 150 clips." },
+  M05: { img: "/results/graphs/M05_learning_curve.png", badge: "M05 · 109.2% → 33.9% WER", note: "Strong gain even at 10 clips (56.2% WER), reaching 33.85% WER and 21.6% CER at 150–200 clips." },
+  F01: { img: "/results/graphs/F01_learning_curve.png", badge: "F01 · 94.7% → 47.4% WER", note: "WER cut in half (94.74% → 47.37%) and CER down to 31.82% using just 50–75 clips (~2 min of speech)." },
+  M02: { img: "/results/graphs/M02_learning_curve.png", badge: "M02 · 89.6% → 47.8% WER", note: "Consistent improvement as recordings grow: 89.55% baseline down to 47.76% WER at 200 clips." },
+  M04: { img: "/results/graphs/M04_learning_curve.png", badge: "M04 · 97.1% → 64.3% WER", note: "Every adapted model beats general Whisper, reaching 64.29% WER and 44.16% CER at 200 clips." },
+  F04: { img: "/results/graphs/F04_learning_curve.png", badge: "F04 · 51.0% → 31.4% WER (n=50)", note: "Best at n=50 (31.37% WER). CER spiked at n=100/150 due to 2 non-speech 'xxx' clips hitting 130-token greedy repetition loops." },
+  F03: { img: "/results/graphs/F03_learning_curve.png", badge: "F03 · 55.9% → 49.0% WER (n=400)", note: "Negative transfer on small subsets (10–75 clips); adaptation becomes beneficial at 100–400 clips." },
+  M03: { img: "/results/graphs/M03_learning_curve.png", badge: "M03 · 8.5% → 7.8% WER (Honest Limit)", note: "Already very low baseline (8.53% WER). Tiny 10-clip run degraded to 89.9% — proving why validation-gated fallback is essential." },
+};
+
+function initSpeakerExplorer() {
+  const wrap = $("spkTabs");
+  if (!wrap) return;
+  wrap.querySelectorAll("button[data-spk]").forEach((btn) => {
+    btn.onclick = () => {
+      const info = SPK_INFO[btn.dataset.spk];
+      if (!info) return;
+      wrap.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === btn));
+      $("spkChart").src = info.img;
+      $("spkChart").alt = info.badge;
+      $("spkBadge").textContent = info.badge;
+      $("spkNote").textContent = info.note;
+    };
+  });
 }
 
 $("loginBtn").onclick = async () => {

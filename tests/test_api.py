@@ -148,6 +148,22 @@ def test_student_events_requires_student_auth(client):
     assert client.get("/api/student/events").status_code == 401
 
 
+def test_demo_bootstrap_works_in_demo_and_blocked_in_real_mode(client, cfg):
+    assert client.get("/demo").status_code == 200
+    r = client.post("/api/demo/bootstrap")
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert client.get("/api/student/me").status_code == 200
+    assert client.get("/api/students").status_code == 200
+    # In non-demo mode, bootstrap must be refused with 403
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    class FakeRealASR:
+        name = "real"
+        is_demo = False
+    real_client = TestClient(create_app(cfg, asr=FakeRealASR()))
+    assert real_client.post("/api/demo/bootstrap").status_code == 403
+
+
 def test_delete_student_clears_open_holds_and_answers(student_client, teacher):
     c, s = student_client
     assert c.post("/api/confirm", json={"text": "Chlorophyll."}).status_code == 200

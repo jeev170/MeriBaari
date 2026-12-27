@@ -78,7 +78,7 @@ class Trainer:
             model = WhisperForConditionalGeneration.from_pretrained(self.model_id)
             model.generation_config.language, model.generation_config.task = self.language, "transcribe"
             model.config.forced_decoder_ids = None
-            model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, target_modules=["q_proj", "v_proj"]))
+            model = get_peft_model(model, LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, target_modules=["q_proj", "v_proj"]))
             model.enable_input_require_grads()
             out = adapter_dir(self.data_dir, job.student_id)
             tmp = out.with_name(out.name + ".tmp")

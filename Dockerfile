@@ -6,6 +6,7 @@ WORKDIR /srv
 COPY requirements.txt requirements-ml.txt ./
 RUN if [ "$ML" = "1" ]; then pip install --no-cache-dir -r requirements-ml.txt; else pip install --no-cache-dir -r requirements.txt; fi
 COPY app ./app
+COPY results/graphs ./results/graphs
 RUN useradd -m mb && mkdir -p /data && chown -R mb:mb /data
 USER mb
 ENV MERIBAARI_DATA=/data

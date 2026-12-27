@@ -1171,7 +1171,7 @@ body.teacher-body {
 }
 
 /* Candidates */
-.cand {
+button.cand {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1189,7 +1189,7 @@ body.teacher-body {
   border-radius: var(--r-md);
 }
 
-.cand:hover {
+button.cand:hover:not(:disabled) {
   background: var(--primary-soft);
   border-color: var(--primary);
   color: var(--ink);
@@ -1412,6 +1412,99 @@ details summary { cursor: pointer; font-weight: 600; font-size: 0.84rem; padding
   .card, .portal-card, .student-hero { padding: 16px; }
   button.big { min-height: 82px; font-size: 1.05rem; padding: 14px 16px; }
   .phrases-grid { grid-template-columns: 1fr; }
+}
+
+/* Interactive TORGO Explorer & Before/After Transcripts */
+.spk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.spk-tabs button {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.spk-tabs button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.spk-tabs button.on {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.chart-frame {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.chart-frame img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+}
+
+.transcript-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.tx-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tx-ref {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.tx-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.tx-line.bad { color: var(--danger-ink); }
+.tx-line.good { color: var(--primary-ink); font-weight: 700; }
+
+.hold-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .transcript-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

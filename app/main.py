@@ -428,6 +428,21 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
                                  "attempts": req.attempts, "seconds": req.seconds, "created": now})
         return {"id": aid}
 
+    @app.post("/api/demo/bootstrap")
+    def demo_bootstrap():
+        """One-click demo session for judges (demo mode only; disabled in real Whisper mode)."""
+        if not engine.is_demo:
+            raise HTTPException(403, "Interactive demo sandbox is only available in demo mode.")
+        s = db.one("SELECT * FROM students WHERE name=?", ("Asha",))
+        if not s:
+            sid, code, now = uuid.uuid4().hex[:10], new_code(), db.now()
+            db.run("INSERT INTO students VALUES(?,?,?,?,?,?)", (sid, "Asha", code, "Kavita (Demo Consent)", now, now))
+            s = db.one("SELECT * FROM students WHERE id=?", (sid,))
+        resp = JSONResponse({"ok": True, "student": pub_student(s), "code": s["code"]})
+        set_cookie(resp, "mb_teacher", signer.sign("teacher", "t"))
+        set_cookie(resp, "mb_student", signer.sign("student", s["id"]))
+        return resp
+
     # ---------- pages ----------
     @app.get("/")
     def student_page():
@@ -437,9 +452,17 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
     def teacher_page():
         return FileResponse(STATIC / "teacher.html")
 
+    @app.get("/demo")
+    def demo_page():
+        return FileResponse(STATIC / "demo.html")
+
     @app.get("/favicon.ico", status_code=204)
     def favicon():
         return Response(status_code=204)
+
+    graphs_dir = Path(__file__).resolve().parent.parent / "results" / "graphs"
+    if graphs_dir.is_dir():
+        app.mount("/results/graphs", StaticFiles(directory=graphs_dir), name="graphs")
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     app.state.cfg, app.state.db, app.state.engine, app.state.trainer = cfg, db, engine, trainer

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -48,6 +48,14 @@
         <div class="kicker"><span class="kicker-dot" aria-hidden="true"></span> Assistive Speech Platform for Inclusive Classrooms</div>
         <h1>Give every student with speech differences <span>the floor.</span></h1>
         <p class="landing-sub">MeriBaari pairs personalised Whisper speech adaptation with real-time <strong>Hold My Turn</strong> classroom coordination — helping students with dysarthria participate confidently, on their own words and at their own pace.</p>
+        <div class="row" style="margin-bottom:24px">
+          <a class="btn go" id="tryDemoBtn" href="/demo" style="padding:12px 22px;font-size:0.96rem">
+            Try Live Side-by-Side Demo →
+          </a>
+          <a class="btn sec" href="#results" style="padding:12px 20px;font-size:0.94rem">
+            Explore TORGO Results
+          </a>
+        </div>
         <div class="hero-metrics">
           <div>
             <div class="hm-val">Per-Student LoRA</div>
@@ -158,10 +166,27 @@
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:0">
+      <div class="card">
         <div class="card-header">
-          <h3>Balanced 8-Speaker Learning Curve (Common Training Sizes)</h3>
-          <span class="tag ok">Prompt-grouped · Seed 42</span>
+          <div>
+            <h3>Interactive 8-Speaker TORGO Learning Curve Explorer</h3>
+            <p class="muted" id="spkNote" style="font-size:0.84rem;margin-top:2px">Balanced 8-speaker macro WER (97.19% → 48.66%) and CER (63.39% → 32.39%) across common training sizes.</p>
+          </div>
+          <span class="tag ok" id="spkBadge">All 8 Speakers · 52 Runs</span>
+        </div>
+        <div class="spk-tabs" id="spkTabs" role="tablist" aria-label="Select TORGO speaker">
+          <button type="button" class="on" data-spk="ALL">Overview (8 Speakers)</button>
+          <button type="button" data-spk="M01">M01 (−76%)</button>
+          <button type="button" data-spk="M05">M05 (−69%)</button>
+          <button type="button" data-spk="F01">F01 (−50%)</button>
+          <button type="button" data-spk="M02">M02</button>
+          <button type="button" data-spk="M04">M04</button>
+          <button type="button" data-spk="F04">F04 (CER case)</button>
+          <button type="button" data-spk="F03">F03 (100+ clips)</button>
+          <button type="button" data-spk="M03">M03 (honest limit)</button>
+        </div>
+        <div class="chart-frame">
+          <img id="spkChart" src="/results/graphs/macro_wer_cer_curve.png" alt="8-Speaker TORGO Macro WER and CER Learning Curve">
         </div>
         <div class="table-wrap">
           <table>
@@ -177,7 +202,39 @@
             </tbody>
           </table>
         </div>
-        <p class="muted" style="margin-top:12px;font-size:0.82rem"><strong>Honest limitations:</strong> Adaptation is not uniformly monotonic — strong baseline speaker M03 (8.5% general WER) degraded at 10 clips, F03 required 100+ clips, and F04 showed CER spikes at 100/150 clips. These findings directly motivate MeriBaari's tap-to-confirm workflow and general-model fallback. Results reflect TORGO English read speech, not classroom trials.</p>
+      </div>
+
+      <div class="card" style="margin-bottom:0">
+        <div class="card-header">
+          <div>
+            <h3>Real Held-Out Transcripts (TORGO Speaker M05, Unseen Test Prompts)</h3>
+            <p class="muted" style="font-size:0.84rem;margin-top:2px">Actual decoded outputs from <code>results/inference/M05_200_predictions.json</code> — zero cherry-picked training prompts.</p>
+          </div>
+          <span class="tag ok">109.2% → 33.9% WER</span>
+        </div>
+        <div class="transcript-grid">
+          <div class="tx-card">
+            <div class="tx-ref">Target: "I looked up and noticed two old men."</div>
+            <div class="tx-line bad"><span>General:</span><span>"I licked up and looked at the old men."</span></div>
+            <div class="tx-line good"><span>Personal:</span><span>"I looked up and noticed two old men." (0% WER)</span></div>
+          </div>
+          <div class="tx-card">
+            <div class="tx-ref">Target: "The box contained three sweaters."</div>
+            <div class="tx-line bad"><span>General:</span><span>"The box contains three few letters"</span></div>
+            <div class="tx-line good"><span>Personal:</span><span>"The box contained three sweaters." (0% WER)</span></div>
+          </div>
+          <div class="tx-card">
+            <div class="tx-ref">Target: "I have had my bell rung."</div>
+            <div class="tx-line bad"><span>General:</span><span>"I have had my best ooong"</span></div>
+            <div class="tx-line good"><span>Personal:</span><span>"I have had my bell rung." (0% WER)</span></div>
+          </div>
+          <div class="tx-card">
+            <div class="tx-ref">Target: "explore" (single word)</div>
+            <div class="tx-line bad"><span>General:</span><span>"Egg Glower"</span></div>
+            <div class="tx-line good"><span>Personal:</span><span>"explore" (0% WER)</span></div>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:14px;font-size:0.82rem"><strong>Diagnosed failure cases (why "Her Words Only" matters):</strong> Inspecting <code>F04_100_predictions.json</code> showed F04's 395% CER spike came from 2 non-speech <code>xxx</code> clips triggering 130-token greedy repetition loops (<code>"singsingsing..."</code>), and M03 (8.5% general WER) degraded at n=10. Both directly motivate MeriBaari's tap-to-confirm workflow and validation-gated general-model fallback.</p>
       </div>
     </div>
 
@@ -371,6 +428,6 @@
   </div>
 </main>
 
-<script src="/static/common.js"></script>
-<script src="/static/student.js"></script>
+<script src="/static/common.js?v=5"></script>
+<script src="/static/student.js?v=5"></script>
 </body></html>

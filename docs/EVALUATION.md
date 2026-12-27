@@ -36,7 +36,17 @@ Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ip
 
 *(Note: `M01` reached its lowest observed WER of `64.29%` at `n=150` and `F04` reached `31.37%` at `n=50`; per-speaker test minima are retrospective observations, not pre-selected operating points.)*
 
-## 4. Honest Failure Cases & Limitations
+## 4. Real Held-Out Transcripts & Root-Cause Failure Analysis
+
+### Real Before / After Examples (`results/inference/M05_200_predictions.json`, unseen test prompts)
+| Utterance ID | Spoken Target | General `whisper-base.en` | Personalised LoRA (`n=200`) | WER |
+|---|---|---|---|---|
+| `M05_Session2_0130` | *"I looked up and noticed two old men."* | *"I licked up and looked at the old men."* | ***"I looked up and noticed two old men."*** | `0.38 → 0.00` |
+| `M05_Session2_0152` | *"The box contained three sweaters."* | *"The box contains three few letters"* | ***"The box contained three sweaters."*** | `0.60 → 0.00` |
+| `M05_Session2_0213` | *"I have had my bell rung."* | *"I have had my best ooong"* | ***"I have had my bell rung."*** | `0.33 → 0.00` |
+| `M05_Session2_0005` | *"explore"* | *"Egg Glower"* | ***"explore"*** | `2.00 → 0.00` |
+
+### Honest Failure Cases & Diagnosed Root Causes
+- **Root cause of `F04` CER spike (`results/inference/F04_100_predictions.json`):** Inspecting per-utterance predictions confirmed the `395.00%` CER spike at `n=100` was caused by **2 non-speech `xxx` placeholder clips** (`F04_Session2_0068` and `F04_Session2_0025`) triggering **130-token greedy repetition loops** (`"singsingsing..."`, 509 chars; `"saysaysay..."`, 382 chars) hitting `max_new_tokens=128`. This directly proves why MeriBaari's **"Her words only" (`POST /api/confirm`)** tap-to-confirm UI is an essential safety barrier.
 - **Small-data regression (`M03`, `F03`):** Strong baseline speaker `M03` (`8.53%` general WER) deteriorated to `89.92%` at `n=10`, and `F03` needed ≥100 clips to beat general Whisper. Deployment should gate personal adapters on validation WER/CER and keep a general-model fallback.
-- **Character-error spikes (`F04`):** At `n=100` and `n=150`, `F04` CER spiked to `395.00%` and `185.00%` while WER stayed below baseline (`43.14%`), underscoring the need for MeriBaari's tap-to-confirm (**Her Words Only**) safeguard and decoding inspection.
 - **Scope:** Eight speakers, single seed (`42`), small held-out test sets (`12–56` clips), English head-mic read speech — not classroom conversation or clinical validation. **Hold My Turn** is a working feature whose classroom impact remains to be tested with learners.

@@ -119,9 +119,9 @@ s.addTable(tblRows, {
   border: { type: "solid", color: BORDER, pt: 0.75 }, fill: { color: WHITE },
   colW: [1.05, 0.85, 1.5, 1.35, 1.75, 5.5]
 });
-s.addShape(pres.ShapeType.roundRect, { x: 0.65, y: 5.55, w: 12.0, h: 1.35, fill: { color: "FFFBEB" }, line: { color: AMBER, width: 1.2 }, rectRadius: 0.12 });
-s.addText("Why reporting failures strengthens MeriBaari:\n• M03 (n=10 regression) & F03 (<100 clips) prove why we keep a validation-gated general-model fallback.\n• F04 (CER spike at n=100/150) proves why Her Words Only (tap-to-confirm) is essential — hallucinations are never auto-sent.", {
-  x: 0.85, y: 5.65, w: 11.6, h: 1.15, fontFace: BF, fontSize: 13.5, color: "78350F", margin: 0, valign: "middle", isTextBox: true
+s.addShape(pres.ShapeType.roundRect, { x: 0.65, y: 5.45, w: 12.0, h: 1.55, fill: { color: "FFFBEB" }, line: { color: AMBER, width: 1.2 }, rectRadius: 0.12 });
+s.addText("Real Held-Out Transcripts (M05, unseen test) & Diagnosed Failure Cases:\n• \"The box contained three sweaters.\" → General: \"contains three few letters\" | Personalised: \"The box contained three sweaters.\" (0% WER)\n• \"I looked up and noticed two old men.\" → General: \"I licked up and looked at the old men.\" | Personalised: Exact match (0% WER)\n• Diagnosed F04 CER spike: 2 non-speech 'xxx' clips hit 130-token greedy repetition loops ('singsingsing...') → proves why Her Words Only confirmation is essential; M03 (n=10) proves why general-model fallback is essential.", {
+  x: 0.82, y: 5.52, w: 11.66, h: 1.4, fontFace: BF, fontSize: 12.2, color: "78350F", margin: 0, valign: "middle", isTextBox: true
 });
 
 // 8 Responsible AI & Privacy
