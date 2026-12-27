@@ -33,8 +33,25 @@ Then: student records ~40 sentences -> teacher clicks **Build model** -> the stu
 Microphone access needs **https** (or localhost). See `docs/DEPLOYMENT.md`.
 
 ## Tests
-    pip install -r requirements-dev.txt && python -m pytest -q      # 32 tests
-End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
+    pip install -r requirements-dev.txt && python -m pytest -q      # 39 tests
+Includes 32 web-app/API/security/audio tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
+
+## Verified TORGO Benchmark Results
+Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, 2,880 valid head-mic utterances, 172 min of audio) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari_FM_EarlyStopping.ipynb`, and `results/`.
+
+![8-Speaker Macro WER and CER Learning Curve](results/graphs/macro_wer_cer_curve.png)
+
+| Training utterances (`n`) | Speakers | Macro WER (%) | Macro CER (%) | WER Improved | CER Improved |
+|---:|---:|---:|---:|---:|---:|
+| 0 (General `whisper-base.en`) | 8 | 97.19% | 63.39% | — | — |
+| 10 | 8 | 69.34% | 54.81% | 6 / 8 | 6 / 8 |
+| 25 | 8 | 57.31% | 49.60% | 6 / 8 | 6 / 8 |
+| 50 | 8 | 50.87% | 33.84% | 7 / 8 | 6 / 8 |
+| **75 (common balanced size)** | **8** | **48.66%** | **32.39%** | **6 / 8** | **7 / 8** |
+
+- **Relative reduction at `n = 75`:** **−49.93% WER** and **−48.90% CER**; **44 / 52** total runs improved WER.
+- **At each speaker's largest tested subset (`75–400` utterances):** **8 / 8 speakers improved WER** (macro WER **45.04%**), including `M01` (`271.43% → 64.29%` at `n=150`), `M05` (`109.23% → 33.85%` at `n=200`), and `F01` (`94.74% → 47.37%` at `n=50`).
+- **Honest failure cases:** Strong baseline speaker `M03` (`8.53%` general WER) degraded sharply at `n=10` (`89.92%`), `F03` needed ≥100 clips to beat baseline, and `F04` exhibited CER spikes at `n=100/150` despite lower WER — reinforcing why MeriBaari uses **Her Words Only (`POST /api/confirm`)** and retains a general-model fallback.
 
 ## Deploy (HTTPS required for microphones)
 MeriBaari uses persistent SQLite storage, `ffmpeg`, and Server-Sent Events (`/events`), so deploy it as a Docker container rather than serverless functions:
@@ -42,5 +59,5 @@ MeriBaari uses persistent SQLite storage, `ffmpeg`, and Server-Sent Events (`/ev
 - **Docker Compose (local / VM):** `docker compose up -d --build` (works with or without `.env`; see `docs/DEPLOYMENT.md`).
 
 ## Honest status
-- **Verified:** API, auth/rate-limiting, guardian consent, one-click erasure, `ffmpeg` 16 kHz audio conversion, Docker build + `/api/health`, enterprise Student & Teacher UI + two-way live SSE in Chromium, and real `openai/whisper-base` + PEFT LoRA training end-to-end on CPU (synthetic spoken English).
-- **Not yet verified:** Real dysarthric speech WER evaluation on TORGO (`training/` / `MeriBaari_Colab.ipynb`) on a GPU machine; see `docs/EVALUATION.md`.
+- **Verified:** Full web app & API, auth/rate-limiting, guardian consent, one-click erasure, `ffmpeg` 16 kHz audio conversion, Docker build + `/api/health`, enterprise Student & Teacher UI + two-way live SSE in Chromium, real Whisper + PEFT LoRA app inference/training, and the full 8-speaker (52-adapter) TORGO dysarthria benchmark (`results/`).
+- **Limitations / Next steps:** TORGO measures English head-mic read speech across 8 speakers (single seed, small held-out test sets of 12–56 clips); classroom usefulness of Hold My Turn and Indian-English / multilingual dysarthric speech require a consented school pilot.

@@ -1,0 +1,31 @@
+{
+  "speaker": "F01",
+  "model": "openai/whisper-base.en",
+  "partition": "test",
+  "smoke": false,
+  "n_train": 10,
+  "train_seconds": 21.9205625,
+  "n_eval": 12,
+  "eval_ids": [
+    "F01_Session1_0033",
+    "F01_Session1_0052",
+    "F01_Session1_0069",
+    "F01_Session1_0080",
+    "F01_Session1_0086",
+    "F01_Session1_0090",
+    "F01_Session1_0091",
+    "F01_Session1_0111",
+    "F01_Session1_0114",
+    "F01_Session1_0123",
+    "F01_Session1_0124",
+    "F01_Session1_0131"
+  ],
+  "split_digest": "97c47ab02047802b72df889901c61080ebafe624a6486363c4b77d82819a82f3",
+  "seed": 42,
+  "best_epoch": 75,
+  "wer_general": 0.9473684210526315,
+  "wer_personalised": 0.631578947368421,
+  "cer_general": 0.7045454545454546,
+  "cer_personalised": 0.4318181818181818,
+  "wer_absolute_reduction": 0.3157894736842105
+}

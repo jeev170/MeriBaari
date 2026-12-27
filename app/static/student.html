@@ -23,6 +23,7 @@
 
     <nav class="nav-links" id="publicNav" aria-label="Product overview">
       <a href="#how-it-works">How it works</a>
+      <a href="#results">Verified Results</a>
       <a href="#governance">For Schools &amp; Privacy</a>
     </nav>
 
@@ -123,6 +124,60 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Verified TORGO Research Benchmark -->
+    <div class="landing-section" id="results">
+      <div class="section-head">
+        <div class="section-label">Verified Benchmark · TORGO Dysarthric Speech</div>
+        <h2>Nearly 50% lower word error rate on a laptop GPU.</h2>
+        <p class="muted">Evaluated across all <strong>8 dysarthric TORGO speakers</strong> (2,880 head-mic utterances, 52 independently trained LoRA adapters on <code>whisper-base.en</code>) using leak-free prompt-grouped splits so test sentences are never seen during training.</p>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:20px">
+        <div class="kpi">
+          <div class="kpi-top"><span class="kpi-lbl">Macro WER (n = 75)</span><span class="kpi-dot"></span></div>
+          <div class="kpi-val">48.7%</div>
+          <div class="kpi-sub">Down from 97.2% (−49.9% rel.)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span class="kpi-lbl">Macro CER (n = 75)</span><span class="kpi-dot"></span></div>
+          <div class="kpi-val">32.4%</div>
+          <div class="kpi-sub">Down from 63.4% (−48.9% rel.)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span class="kpi-lbl">Trainable Parameters</span><span class="kpi-dot blue"></span></div>
+          <div class="kpi-val">0.40%</div>
+          <div class="kpi-sub">295K LoRA weights · 6 GB GPU</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span class="kpi-lbl">Speakers Improved</span><span class="kpi-dot amber"></span></div>
+          <div class="kpi-val">8 / 8</div>
+          <div class="kpi-sub">44 / 52 total adapter runs</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0">
+        <div class="card-header">
+          <h3>Balanced 8-Speaker Learning Curve (Common Training Sizes)</h3>
+          <span class="tag ok">Prompt-grouped · Seed 42</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Training Utterances</th><th>Speakers</th><th>Macro WER</th><th>Macro CER</th><th>WER Improved</th><th>CER Improved</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>0 (General Whisper-base.en)</strong></td><td>8</td><td>97.19%</td><td>63.39%</td><td>—</td><td>—</td></tr>
+              <tr><td>10 utterances</td><td>8</td><td>69.34%</td><td>54.81%</td><td>6 / 8</td><td>6 / 8</td></tr>
+              <tr><td>25 utterances</td><td>8</td><td>57.31%</td><td>49.60%</td><td>6 / 8</td><td>6 / 8</td></tr>
+              <tr><td>50 utterances</td><td>8</td><td>50.87%</td><td>33.84%</td><td>7 / 8</td><td>6 / 8</td></tr>
+              <tr><td><strong>75 utterances (common balanced)</strong></td><td><strong>8</strong></td><td><strong>48.66%</strong></td><td><strong>32.39%</strong></td><td><strong>6 / 8</strong></td><td><strong>7 / 8</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" style="margin-top:12px;font-size:0.82rem"><strong>Honest limitations:</strong> Adaptation is not uniformly monotonic — strong baseline speaker M03 (8.5% general WER) degraded at 10 clips, F03 required 100+ clips, and F04 showed CER spikes at 100/150 clips. These findings directly motivate MeriBaari's tap-to-confirm workflow and general-model fallback. Results reflect TORGO English read speech, not classroom trials.</p>
       </div>
     </div>
 

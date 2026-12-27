@@ -1,65 +1,149 @@
-"""Build a manifest CSV (path,text,speaker,split) from a local TORGO copy.
 
-TORGO layout assumed (VERIFY against your download, it can differ by mirror):
-  TORGO/<speaker e.g. F01>/Session<N>/wav_headMic/<id>.wav
-  TORGO/<speaker>/Session<N>/prompts/<id>.txt
-Dysarthric speakers start with F or M (F01, M03...); controls start with FC / MC.
-
-Usage:
-  python prepare_torgo.py --root /data/TORGO --out manifest.csv
-Split is by UTTERANCE PROMPT so the test text is unseen in training for each speaker:
-  prompts are hashed; ~20% become test, ~10% dev, rest train.
-"""
 import argparse
-import csv
-import hashlib
 import re
 from pathlib import Path
+from collections import Counter
+
+import pandas as pd
+import soundfile as sf
 
 
-def bucket(text: str) -> str:
-    h = int(hashlib.md5(text.lower().encode()).hexdigest(), 16) % 10
-    return "test" if h < 2 else "dev" if h == 2 else "train"
+def clean_transcript(text):
+    text = text.strip()
+
+    # Remove bracketed instructions and annotations
+    text = re.sub(r"\[[^\]]*\]", "", text)
+
+    # Remove unnecessary whitespace
+    text = re.sub(r"\s+", " ", text).strip()
+
+    # Reject empty or non-lexical transcripts
+    if not text or not re.search(r"[A-Za-z]", text):
+        return None
+
+    return text
 
 
-def clean(t: str) -> str:
-    return re.sub(r"\s+", " ", t.strip().lower())
+def prepare_dataset(root, output, mic):
 
+    root = Path(root).resolve()
+    output = Path(output)
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--root", required=True)
-    ap.add_argument("--out", default="manifest.csv")
-    ap.add_argument("--mic", default="wav_headMic")
-    ap.add_argument("--dysarthric_only", action="store_true", default=True)
-    a = ap.parse_args()
-    root, rows = Path(a.root), []
-    for spk_dir in sorted(p for p in root.iterdir() if p.is_dir()):
-        spk = spk_dir.name
-        if a.dysarthric_only and spk.startswith(("FC", "MC")):
+    if not root.is_dir():
+        raise FileNotFoundError(root)
+
+    rows = []
+    skipped = Counter()
+
+    for wav in sorted(root.rglob(f"{mic}/*.wav")):
+
+        session = wav.parent.parent
+        speaker = session.parent.name
+
+        prompt = (
+            session / "prompts" / f"{wav.stem}.txt"
+        )
+
+        # Check transcript availability
+        if not prompt.exists():
+            skipped["missing_transcript"] += 1
             continue
-        for sess in sorted(spk_dir.glob("Session*")):
-            for wav in sorted((sess / a.mic).glob("*.wav")):
-                pf = sess / "prompts" / (wav.stem + ".txt")
-                if not pf.exists():
-                    continue
-                text = clean(pf.read_text(errors="ignore"))
-                # skip non-speech prompts, image prompts, and instructions in [brackets]
-                if not text or text.startswith("[") or "xxx" in text or text.endswith(".jpg"):
-                    continue
-                rows.append({"path": str(wav), "text": text, "speaker": spk, "split": bucket(text)})
-    with open(a.out, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["path", "text", "speaker", "split"])
-        w.writeheader()
-        w.writerows(rows)
-    by = {}
-    for r in rows:
-        by.setdefault(r["speaker"], {}).setdefault(r["split"], 0)
-        by[r["speaker"]][r["split"]] += 1
-    print(f"{len(rows)} utterances ->", a.out)
-    for s, c in by.items():
-        print(" ", s, c)
+
+        raw_text = prompt.read_text(
+            encoding="utf-8",
+            errors="replace"
+        )
+
+        text = clean_transcript(raw_text)
+
+        if text is None:
+            skipped["invalid_transcript"] += 1
+            continue
+
+        # Check audio metadata
+        try:
+            info = sf.info(str(wav))
+            duration = info.duration
+
+        except Exception:
+            skipped["unreadable_audio"] += 1
+            continue
+
+        # Initial duration filtering
+        if not 0.2 <= duration <= 30:
+            skipped["invalid_duration"] += 1
+            continue
+
+        utterance_id = (
+            f"{speaker}_{session.name}_{wav.stem}"
+        )
+
+        rows.append({
+            "utterance_id": utterance_id,
+            "speaker": speaker,
+            "session": session.name,
+            "audio": str(wav.resolve()),
+            "text": text,
+            "duration": duration,
+            "sample_rate": info.samplerate,
+            "microphone": mic
+        })
+
+    if not rows:
+        raise RuntimeError("No valid audio-transcript pairs found.")
+
+    df = pd.DataFrame(rows)
+
+    df = df.drop_duplicates(
+        subset=["utterance_id"]
+    )
+
+    output.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    df.to_csv(output, index=False)
+
+    print("\nDATASET PREPARATION COMPLETE")
+    print("-" * 40)
+
+    print("Total valid utterances:", len(df))
+
+    print("\nUtterances per speaker:")
+    print(df.groupby("speaker").size())
+
+    print("\nAudio duration per speaker (minutes):")
+    print(
+        (df.groupby("speaker")["duration"].sum() / 60)
+        .round(2)
+    )
+
+    print("\nSkipped recordings:")
+    for reason, count in skipped.items():
+        print(f"{reason}: {count}")
+
+    print("\nManifest saved to:")
+    print(output.resolve())
 
 
 if __name__ == "__main__":
-    main()
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("--root", required=True)
+    parser.add_argument("--out", default="manifest.csv")
+
+    parser.add_argument(
+        "--mic",
+        default="wav_headMic",
+        choices=["wav_headMic", "wav_arrayMic"]
+    )
+
+    args = parser.parse_args()
+
+    prepare_dataset(
+        args.root,
+        args.out,
+        args.mic
+    )

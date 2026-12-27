@@ -2,20 +2,24 @@
 
 Record your screen with OBS Studio or Windows Game Bar. Speak calmly. Do not show anything you have not actually run.
 
-**0:00-0:30 Story (slide 1-2).** "A student knows the answer. Her classmates cannot understand her speech. By the time she tries again, the lesson has moved on. This is MeriBaari."
+**0:00–0:30 Story (slide 1–2).** "A student knows the answer. Her classmates cannot understand her speech. By the time she tries again, the lesson has moved on. This is MeriBaari."
 
-**0:30-1:00 Idea (slide 3-4).** Teach it, speak, confirm, be heard. Then Hold My Turn: "Being understood is not enough if nobody waits."
+**0:30–1:00 Idea (slide 3–4).** Teach it, speak, confirm, be heard. Then Hold My Turn: "Being understood is not enough if nobody waits."
 
-**1:00-2:15 Live app.** Open teacher screen and student screen side by side.
-1. Student taps "Hear question".
-2. Student taps **Hold my turn**. Teacher screen shows "Asha has something to say." Teacher taps "I'm holding her turn."
-3. Student taps Speak, answers, taps Stop. Candidates appear.
-4. Student taps the right one. It is read aloud; teacher sees the confirmed answer and metrics.
-5. Show "None of these, try again". Say: "Nothing is spoken until she taps."
-*If you recorded this in demo mode, say so out loud: "Recognition here is scripted to show the interface."*
+**1:00–2:15 Live app (side-by-side `/` Student & `/teacher` Teacher Portal).**
+1. Open the school landing page on `/` briefly, then show Student Studio and Teacher Command Center side by side.
+2. Student taps **Hear question**, then taps **Hold my turn**.
+3. Teacher Portal immediately pops a pulsing live alert: *"Asha has something to say."* Teacher clicks **I am holding their turn** — student screen turns emerald live via SSE: *"Your teacher is holding your turn — take your time!"*
+4. Student taps **Speak** (show live 15-bar voice waveform & timer), answers, taps **Stop**. Numbered candidates appear.
+5. Show **"None of these, try again"** first — say: *"Nothing is spoken or saved until she taps."*
+6. Speak again, tap the right candidate — it is read aloud, teacher's Confirmed Answers timeline and KPI counters update live, and the alert clears.
+7. Briefly show Consent-first onboarding (Pass modal) and One-click **Delete all**.
+*If recording in demo mode, say clearly: "Live UI recognition here is scripted demo mode; next are our real Whisper + LoRA benchmark results on TORGO."*
 
-**2:15-3:30 Real results (slide 6-7).** Show your real general-vs-personalised WER, the data-size curve, and 2 real example transcripts from `results_*.json`. Mention speakers where it did not improve.
+**2:15–3:30 Real TORGO Results (slides 6–8).**
+- "We trained **52 independent LoRA adapters** across **all 8 dysarthric TORGO speakers** (2,880 valid utterances) on `openai/whisper-base.en` — adapting just **0.40% of parameters** on a **6 GB laptop GPU**, with strict prompt-grouped splits so test sentences are never seen in training."
+- "At the balanced common size of **75 utterances**, speaker-macro WER dropped nearly in half: from **97.19% down to 48.66%** — a **49.9% relative reduction** — and CER dropped **48.9%** (63.39% to 32.39%)."
+- "44 of 52 adapters improved WER, and at each speaker's largest subset, **all 8 of 8 speakers improved** — with huge gains where generic Whisper failed hardest (`M01`: 271% → 64%, `M05`: 109% → 34%, `F01`: 95% → 47% in under 2 minutes of speech)."
+- **Honest failure cases:** "We also report where it failed: `M03` already had 8.5% general WER and degraded at just 10 clips; `F03` needed 100+ clips; and `F04` had a character-error spike at 100 clips. That proves why MeriBaari keeps a general-model fallback AND requires the student to tap and confirm every answer."
 
-**3:30-4:00 Responsible AI and next steps (slide 8-9).** Her words only, consent, learning aid not therapy. Close: "When a student has something to say, the classroom should wait, listen and understand."
-
-Tip: record narration separately if your voice is shaky, and check audio at full volume before exporting.
+**3:30–4:00 Responsible AI and next steps (slides 9–10).** Her words only, guardian consent, one-click erasure, learning aid not therapy. Close: *"When a student has something to say, the classroom should wait, listen and understand."*

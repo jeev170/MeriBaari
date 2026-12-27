@@ -10,3 +10,5 @@ adapters
 manifest.csv
 deck
 *.pptx
+results
+*.ipynb

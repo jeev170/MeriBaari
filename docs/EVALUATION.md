@@ -1,10 +1,42 @@
-# Evaluation plan (what to run, what to report)
+# Evaluation Results & Protocol (TORGO Dysarthric Speech)
 
-1. Get TORGO (non-commercial research terms). `python training/prepare_torgo.py --root <TORGO> --out manifest.csv`
-   (check the folder layout assumption in the script against your copy).
-2. Per speaker, train at 25/50/100/200 utterances and evaluate on held-out prompts:
-   `training/finetune_whisper_lora.py` then `training/evaluate.py` (or run `MeriBaari_Colab.ipynb`).
-3. Report word error rate, general vs personalised, by speaker severity, plus the data-size curve.
-4. Report speakers where it does **not** improve.
-5. State clearly: this measures recognition on a public English dataset, not classroom learning. Hold My Turn
-   is a working feature whose usefulness is untested with learners; the app's attempts/time metrics are for a future pilot.
+## 1. Completed Benchmark Summary
+Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ipynb) using the modular scripts in `training/` (`prepare_torgo.py`, `prepare_splits.py`, `finetune_whisper_lora.py`, `evaluate.py`). Full metrics live in `results/aggregate_metrics.csv`, `results/metrics/*_metrics.json`, and `results/graphs/*_learning_curve.png`.
+
+- **Dataset:** TORGO head-microphone recordings across all **8 dysarthric speakers** (`F01, F03, F04, M01, M02, M03, M04, M05`), **2,880 valid utterances** (`172.16 min` audio; 118 invalid/short/missing recordings excluded; control speakers `FC*`/`MC*` excluded).
+- **Leak-free split protocol (`seed=42`):** Case/punctuation-normalised exact prompt groups assigned wholly to deterministic **80/10/10 train/validation/test** splits, verified by 7 unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). Nested prefixes (`10, 25, 50, 75, 100, 150, 200, 400`) trained from fresh base weights; fixed held-out test IDs verified via SHA-256 split digest.
+- **Model & training:** `openai/whisper-base.en` (72.9M params) + LoRA (`r=8, alpha=16, dropout=0.05` on `q_proj`/`v_proj`, **294,912 trainable params = 0.4046%**), AdamW (`lr=1e-4`, `wd=0.01`), batch 1 × grad accum 8, FP16 AMP + gradient checkpointing, patience=8 early stopping on validation loss, RTX 4050 laptop GPU (6 GB).
+
+## 2. Balanced 8-Speaker Macro Results (`n = 0..75`)
+
+| Train `n` | Speakers | Macro WER (%) | Macro CER (%) | WER Improved | CER Improved |
+|---:|---:|---:|---:|---:|---:|
+| 0 (General) | 8 | 97.19% | 63.39% | — | — |
+| 10 | 8 | 69.34% | 54.81% | 6 / 8 | 6 / 8 |
+| 25 | 8 | 57.31% | 49.60% | 6 / 8 | 6 / 8 |
+| 50 | 8 | 50.87% | 33.84% | 7 / 8 | 6 / 8 |
+| **75** | **8** | **48.66%** | **32.39%** | **6 / 8** | **7 / 8** |
+
+- At common size **`n = 75`**, speaker-macro WER fell by **48.53 pp (−49.93% relative)** and CER fell by **31.00 pp (−48.90% relative)**.
+- Across all **52 independently trained adapters**, WER improved in **44 runs**, tied in **2**, and worsened in **6**.
+- At each speaker's largest tested subset (`75–400` utterances), **all 8 / 8 speakers improved WER** (macro WER **45.04%**).
+
+## 3. Per-Speaker Results (General vs. `n = 75` & Largest Subset)
+
+| Speaker | Valid Clips | Test Clips | General WER % | `n=75` WER % | Largest `n` | Largest `n` WER % | General CER % | `n=75` CER % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| F01 | 121 | 12 | 94.74% | 47.37% | 75 | 47.37% | 70.45% | 31.82% |
+| F03 | 563 | 56 | 55.88% | 59.80% | 400 | 49.02% | 40.09% | 39.87% |
+| F04 | 249 | 25 | 50.98% | 33.33% | 150 | 43.14% | 32.92% | 26.67% |
+| M01 | 374 | 37 | 271.43% | 70.00% | 200 | 67.14% | 174.61% | 44.58% |
+| M02 | 397 | 40 | 89.55% | 55.22% | 200 | 47.76% | 62.62% | 36.39% |
+| M03 | 410 | 41 | 8.53% | 8.53% | 200 | 7.75% | 4.05% | 4.69% |
+| M04 | 286 | 29 | 97.14% | 74.29% | 200 | 64.29% | 62.68% | 51.28% |
+| M05 | 480 | 48 | 109.23% | 40.77% | 200 | 33.85% | 59.68% | 23.84% |
+
+*(Note: `M01` reached its lowest observed WER of `64.29%` at `n=150` and `F04` reached `31.37%` at `n=50`; per-speaker test minima are retrospective observations, not pre-selected operating points.)*
+
+## 4. Honest Failure Cases & Limitations
+- **Small-data regression (`M03`, `F03`):** Strong baseline speaker `M03` (`8.53%` general WER) deteriorated to `89.92%` at `n=10`, and `F03` needed ≥100 clips to beat general Whisper. Deployment should gate personal adapters on validation WER/CER and keep a general-model fallback.
+- **Character-error spikes (`F04`):** At `n=100` and `n=150`, `F04` CER spiked to `395.00%` and `185.00%` while WER stayed below baseline (`43.14%`), underscoring the need for MeriBaari's tap-to-confirm (**Her Words Only**) safeguard and decoding inspection.
+- **Scope:** Eight speakers, single seed (`42`), small held-out test sets (`12–56` clips), English head-mic read speech — not classroom conversation or clinical validation. **Hold My Turn** is a working feature whose classroom impact remains to be tested with learners.
