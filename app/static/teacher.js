@@ -127,7 +127,11 @@ async function loadHolds() {
 
 function bindHoldButtons(container) {
   container.querySelectorAll("button[data-h]").forEach((b) => {
-    b.onclick = () => post(`/api/holds/${b.dataset.h}/status`, { status: b.dataset.s }).catch(handleAuthErr);
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await post(`/api/holds/${b.dataset.h}/status`, { status: b.dataset.s }); }
+      catch (e) { handleAuthErr(e); b.disabled = false; }
+    };
   });
 }
 
@@ -198,6 +202,7 @@ async function loadAnswers() {
 // ---------- students ----------
 $("addStudent").onclick = async () => {
   $("sErr").textContent = "";
+  $("addStudent").disabled = true;
   try {
     const s = await post("/api/students", {
       name: $("sName").value,
@@ -223,6 +228,7 @@ $("addStudent").onclick = async () => {
       },
     });
   } catch (e) { if (!handleAuthErr(e)) $("sErr").textContent = e.message; }
+  finally { $("addStudent").disabled = false; }
 };
 
 async function loadStudents() {

@@ -132,6 +132,7 @@ $("loginBtn").onclick = async () => {
 };
 $("code").addEventListener("keydown", (e) => e.key === "Enter" && $("loginBtn").click());
 $("logout").onclick = async () => {
+  cancelActiveRec();
   closeStudentEvents();
   await post("/api/logout");
   S.me = null;
@@ -188,9 +189,23 @@ async function goHome() {
   show("home");
 }
 
+function cancelActiveRec() {
+  if (S.rec) {
+    try { S.rec.abort(); } catch (e) { /* ignore */ }
+    S.rec = null;
+  }
+  S.busy = false;
+  if ($("enrolRec")) { $("enrolRec").textContent = "Record"; $("enrolRec").classList.remove("on"); $("enrolRec").disabled = !S.prompts.length; }
+  if ($("enrolTimer")) { $("enrolTimer").textContent = "0:00"; $("enrolTimer").classList.remove("live"); }
+  setEqLevel("enrolEq", 0, false);
+  if ($("speakBtn")) { $("speakBtn").innerHTML = SPEAK_IDLE_HTML; $("speakBtn").classList.remove("on"); $("speakBtn").disabled = false; }
+  if ($("classTimer")) { $("classTimer").textContent = "0:00"; $("classTimer").classList.remove("live"); }
+  setEqLevel("classEq", 0, false);
+}
+
 $("toEnrol").onclick = () => startEnrol();
 $("toClass").onclick = () => startClass();
-$("enrolBack").onclick = $("classBack").onclick = () => goHome();
+$("enrolBack").onclick = $("classBack").onclick = () => { cancelActiveRec(); goHome(); };
 
 // ---------- enrolment ----------
 async function startEnrol() {
@@ -213,15 +228,21 @@ function showPrompt() {
   $("enrolMsg").textContent = S.prompts.length ? `${S.me.recordings} recorded so far` : "All done";
   if (!S.prompts.length) $("prompt").textContent = "All sentences recorded. Thank you!";
   $("enrolRec").disabled = !S.prompts.length;
+  $("enrolSkip").disabled = S.prompts.length <= 1;
 }
-$("enrolSkip").onclick = () => { S.pi = (S.pi + 1) % Math.max(1, S.prompts.length); showPrompt(); };
+$("enrolSkip").onclick = () => { cancelActiveRec(); S.pi = (S.pi + 1) % Math.max(1, S.prompts.length); showPrompt(); };
 $("enrolRec").onclick = async () => {
   $("enrolErr").textContent = "";
+  if (S.busy) return;
   try {
     if (S.rec && S.rec.active) {
-      const blob = await S.rec.stop();
-      $("enrolRec").textContent = "Record"; $("enrolRec").classList.remove("on");
+      S.busy = true;
+      $("enrolRec").disabled = true;
+      $("enrolRec").textContent = "Saving...";
+      $("enrolRec").classList.remove("on");
       $("enrolTimer").classList.remove("live");
+      const blob = await S.rec.stop();
+      S.rec = null;
       setEqLevel("enrolEq", 0, false);
       const fd = new FormData(); fd.append("prompt", S.prompts[S.pi]); fd.append("file", blob, "a.webm");
       const me = await api("/api/enrol/record", { method: "POST", body: fd });
@@ -230,20 +251,32 @@ $("enrolRec").onclick = async () => {
       toast("Recording saved!");
       showPrompt();
     } else {
-      S.rec = new Recorder(
-        (l) => setEqLevel("enrolEq", l, true),
+      S.busy = true;
+      $("enrolRec").disabled = true;
+      $("enrolRec").textContent = "Starting mic...";
+      const rec = new Recorder(
+        (l, live) => setEqLevel("enrolEq", l, live),
         (sec) => { $("enrolTimer").textContent = fmtTime(sec); $("enrolTimer").classList.add("live"); }
       );
-      await S.rec.start();
+      S.rec = rec;
+      await rec.start();
       $("enrolRec").innerHTML = '<span class="rec-dot" aria-hidden="true"></span> Stop';
       $("enrolRec").classList.add("on");
+      $("enrolRec").disabled = false;
+      S.busy = false;
+      return;
     }
   } catch (e) {
+    if (S.rec) { try { S.rec.abort(); } catch (_) { /* ignore */ } S.rec = null; }
     $("enrolErr").textContent = e.name ? micError(e) : e.message;
-    $("enrolRec").textContent = "Record"; $("enrolRec").classList.remove("on");
+    $("enrolTimer").textContent = "0:00";
     $("enrolTimer").classList.remove("live");
     setEqLevel("enrolEq", 0, false);
   }
+  S.busy = false;
+  $("enrolRec").textContent = "Record";
+  $("enrolRec").classList.remove("on");
+  $("enrolRec").disabled = !S.prompts.length;
 };
 
 // ---------- class ----------
@@ -263,7 +296,7 @@ async function startClass() {
     else toast(e.message, "err");
   }
 }
-$("lessonSel").onchange = () => { S.li = +$("lessonSel").value; S.qi = 0; renderQ(); };
+$("lessonSel").onchange = () => { cancelActiveRec(); S.li = +$("lessonSel").value; S.qi = 0; renderQ(); };
 function curQ() { const qs = S.lessons[S.li]?.questions || []; return qs.length ? qs[S.qi % qs.length] : null; }
 function renderQ() {
   const qs = S.lessons[S.li]?.questions || [];
@@ -282,7 +315,7 @@ function renderQ() {
   S.attempts = 0; S.startT = null;
 }
 $("readQ").onclick = () => speak($("question").textContent);
-$("nextQ").onclick = () => { S.qi++; renderQ(); };
+$("nextQ").onclick = () => { cancelActiveRec(); S.qi++; renderQ(); };
 
 $("holdBtn").onclick = async () => {
   try {
@@ -302,38 +335,51 @@ $("speakBtn").onclick = async () => {
   try {
     if (S.rec && S.rec.active) {
       S.busy = true;
+      $("speakBtn").disabled = true;
       $("speakBtn").textContent = "Working...";
       $("speakBtn").classList.remove("on");
       $("classTimer").classList.remove("live");
       const blob = await S.rec.stop();
+      S.rec = null;
       setEqLevel("classEq", 0, false);
       S.attempts++;
       $("status").textContent = "Listening to what you said...";
       const fd = new FormData(); fd.append("file", blob, "a.webm"); fd.append("hint", curQ()?.expected || ""); fd.append("compare", "true");
       const r = await api("/api/transcribe", { method: "POST", body: fd });
       S.lastPersonal = r.personalised;
+      $("classTimer").textContent = "0:00";
       showCands(r.candidates, r.personalised, r.general);
     } else {
-      S.rec = new Recorder(
-        (l) => setEqLevel("classEq", l, true),
+      S.busy = true;
+      $("speakBtn").disabled = true;
+      $("speakBtn").textContent = "Starting mic...";
+      $("status").textContent = "Opening microphone...";
+      const rec = new Recorder(
+        (l, live) => setEqLevel("classEq", l, live),
         (sec) => { $("classTimer").textContent = fmtTime(sec); $("classTimer").classList.add("live"); }
       );
-      await S.rec.start();
+      S.rec = rec;
+      await rec.start();
       if (!S.startT) S.startT = Date.now();
       $("speakBtn").innerHTML = '<span class="rec-dot" aria-hidden="true"></span> Stop';
       $("speakBtn").classList.add("on");
+      $("speakBtn").disabled = false;
       $("status").textContent = "Recording. Tap Stop when you finish.";
+      S.busy = false;
       return;
     }
   } catch (e) {
+    if (S.rec) { try { S.rec.abort(); } catch (_) { /* ignore */ } S.rec = null; }
     $("err").textContent = e.name ? micError(e) : e.message;
     $("status").textContent = "";
+    $("classTimer").textContent = "0:00";
     $("classTimer").classList.remove("live");
     setEqLevel("classEq", 0, false);
   }
   S.busy = false;
   $("speakBtn").innerHTML = SPEAK_IDLE_HTML;
   $("speakBtn").classList.remove("on");
+  $("speakBtn").disabled = false;
 };
 
 function showCands(c, personal, general) {

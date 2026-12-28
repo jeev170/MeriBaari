@@ -121,10 +121,11 @@ function setEqLevel(eqId, level, live) {
   el.classList.toggle("live", !!live);
   const bars = el.querySelectorAll("span");
   const mid = (bars.length - 1) / 2;
+  const effective = live ? Math.max(0.14, level) : 0;
   bars.forEach((b, i) => {
     const dist = 1 - Math.abs(i - mid) / Math.max(1, mid + 0.5);
-    const jitter = live ? (0.72 + ((i * 37 + Math.floor(Date.now() / 80)) % 28) / 100) : 0;
-    const h = live ? Math.max(6, Math.round(6 + level * 28 * dist * jitter)) : 6;
+    const wave = live ? (0.65 + 0.35 * Math.sin(Date.now() / 140 + i * 0.85)) : 0;
+    const h = live ? Math.max(6, Math.round(6 + effective * 26 * (0.45 + 0.55 * dist) * wave)) : 6;
     b.style.height = h + "px";
   });
 }
@@ -139,44 +140,80 @@ class Recorder {
     this.stream = null;
     this.ctx = null;
     this.timer = null;
+    this.raf = null;
     this.startedAt = 0;
+    this._stopped = false;
   }
-  get active() { return !!this.rec && this.rec.state === "recording"; }
+  get active() { return !this._stopped && !!this.rec && this.rec.state === "recording"; }
   async start() {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("This browser cannot use the microphone. Use Chrome or Edge, and open the site over https.");
     }
+    this._stopped = false;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (this._stopped) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      throw new Error("Recording cancelled.");
+    }
     this.chunks = [];
     this.rec = new MediaRecorder(this.stream);
     this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     this.startedAt = Date.now();
     if (this.onTick) {
       this.onTick(0);
-      this.timer = setInterval(() => this.onTick((Date.now() - this.startedAt) / 1000), 250);
+      this.timer = setInterval(() => {
+        if (!this.active) return;
+        this.onTick((Date.now() - this.startedAt) / 1000);
+      }, 250);
     }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const an = this.ctx.createAnalyser(); an.fftSize = 512;
+      if (this.ctx.state === "suspended") await this.ctx.resume();
+      const an = this.ctx.createAnalyser();
+      an.fftSize = 512;
+      an.smoothingTimeConstant = 0.7;
       this.ctx.createMediaStreamSource(this.stream).connect(an);
       const buf = new Uint8Array(an.fftSize);
       const tick = () => {
         if (!this.active) return;
         an.getByteTimeDomainData(buf);
-        let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128));
-        this.onLevel && this.onLevel(Math.min(1, m / 50));
-        requestAnimationFrame(tick);
+        let m = 0;
+        for (const v of buf) m = Math.max(m, Math.abs(v - 128));
+        const boosted = Math.min(1, Math.pow(m / 26, 0.72));
+        this.onLevel && this.onLevel(boosted, true);
+        this.raf = requestAnimationFrame(tick);
       };
-      this.rec.start(); tick();
-    } catch (e) { this.rec.start(); }
+      this.rec.start();
+      tick();
+    } catch (e) {
+      this.rec.start();
+    }
+  }
+  abort() {
+    this._stopped = true;
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
+    try { if (this.rec && this.rec.state === "recording") this.rec.stop(); } catch (e) { /* ignore */ }
+    try { if (this.stream) this.stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+    try { if (this.ctx) this.ctx.close(); } catch (e) { /* ignore */ }
+    this.onLevel && this.onLevel(0, false);
   }
   stop() {
+    this._stopped = true;
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; }
     return new Promise((resolve) => {
-      if (this.timer) { clearInterval(this.timer); this.timer = null; }
+      if (!this.rec || this.rec.state !== "recording") {
+        try { if (this.stream) this.stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* ignore */ }
+        try { if (this.ctx) this.ctx.close(); } catch (e) { /* ignore */ }
+        this.onLevel && this.onLevel(0, false);
+        resolve(new Blob(this.chunks, { type: "audio/webm" }));
+        return;
+      }
       this.rec.onstop = () => {
         this.stream.getTracks().forEach((t) => t.stop());
         try { this.ctx && this.ctx.close(); } catch (e) { /* ignore */ }
-        this.onLevel && this.onLevel(0);
+        this.onLevel && this.onLevel(0, false);
         resolve(new Blob(this.chunks, { type: this.rec.mimeType || "audio/webm" }));
       };
       this.rec.stop();
