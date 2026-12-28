@@ -69,7 +69,7 @@ class WhisperASR:
         torch = self.torch
         with torch.no_grad():
             out = model.generate(input_features=feats, language=self.language, task="transcribe",
-                                 num_beams=beams, num_return_sequences=n,
+                                 num_beams=beams, num_return_sequences=n, no_repeat_ngram_size=3,
                                  output_scores=True, return_dict_in_generate=True)
         texts = self.processor.batch_decode(out.sequences, skip_special_tokens=True)
         scores = out.sequences_scores.exp().tolist() if getattr(out, "sequences_scores", None) is not None else [0.0] * len(texts)
