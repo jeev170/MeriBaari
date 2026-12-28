@@ -36,10 +36,28 @@ s.addText("Personalised Whisper LoRA speech recognition + two-way Hold My Turn c
 s.addText("GHCI 27 Hackathon (Round 2)  |  Problem Statement 2: Accessible Learning", { x: 0.8, y: 6.45, w: 11.5, h: 0.4, fontFace: BF, fontSize: 14, color: "94A3B8", margin: 0, isTextBox: true });
 s.addNotes("Open with the human classroom story: a student knows the answer, classmates cannot understand her speech, and the lesson moves on.");
 
-// 2 Problem Understanding
-s = light(); title(s, "Problem: She knows the answer. The class moves on.");
+// 2 Why Dysarthria? (Human Context & Who Is Ignored)
+s = light(); title(s, "Why Dysarthria? Bright Minds Silently Left Out");
+s.addShape(pres.ShapeType.roundRect, { x: 0.65, y: 1.32, w: 12.03, h: 0.86, fill: { color: NAVY }, rectRadius: 0.12 });
+s.addText("Difficulty speaking is NOT difficulty thinking — yet students with dysarthria are routinely unheard, misunderstood, and skipped in class.", {
+  x: 0.9, y: 1.4, w: 11.53, h: 0.7, fontFace: HF, fontSize: 16.8, bold: true, color: AMBER, valign: "middle", margin: 0, isTextBox: true
+});
+card(s, 0.65, 2.42, 5.85, 4.45, "Who Are Dysarthric Learners?",
+  "• Dysarthria is a speech-motor impairment (commonly linked to cerebral palsy or neuromuscular conditions) — cognition and curiosity are fully intact.\n\n" +
+  "• Speech may be slower, slurred, breathy, or acoustically unique to each individual, so no one-size-fits-all voice model fits everyone.\n\n" +
+  "• Because fine-motor control is often affected too, typing fast on a keyboard is tiring — spoken voice remains their most natural channel.",
+  TEAL);
+card(s, 6.8, 2.42, 5.88, 4.45, "How They Are Ignored & Affected",
+  "• Ignored by mainstream AI: Speech tools are trained on typical voices and break down on atypical speech (97.19% baseline Whisper WER on TORGO).\n\n" +
+  "• Skipped by classroom pacing: Oral Q&A moves in 3–5 seconds; when a learner needs 15–30 seconds to speak, the class unintentionally moves on.\n\n" +
+  "• The hidden cost: Learned silence, social isolation, and unfair grading where participation reflects speech speed instead of actual knowledge.",
+  AMBER);
+s.addNotes("Explain clearly why we chose dysarthric learners: intact intelligence, overlooked by both typical-speech AI and fast-paced oral classrooms, leading to learned silence.");
+
+// 3 Problem Breakdown
+s = light(); title(s, "The Classroom Breakdown: She Knows the Answer. Class Moves On.");
 card(s, 0.65, 1.5, 3.85, 5.0, "Not understood", "General speech tools are trained on typical speech. For students with dysarthria (including cerebral palsy), generic Whisper-base.en averaged 97.19% WER across our 8 TORGO speakers.", AMBER);
-card(s, 4.74, 1.5, 3.85, 5.0, "Hard to type", "Motor impairments often make typing slow or exhausting, so spoken voice remains her most natural way to participate or ask a doubt.", BLUE);
+card(s, 4.74, 1.5, 3.85, 5.0, "Hard to type", "Motor impairments often make typing slow or exhausting, and generic AAC symbol boards strip away a learner's own spontaneous words.", BLUE);
 card(s, 8.83, 1.5, 3.85, 5.0, "Not given time", "Even accurate recognition arrives late. By the time she speaks and checks a transcript, the teacher has already moved to the next topic.", TEAL);
 s.addNotes("Difficulty being understood is not difficulty learning.");
 
@@ -183,4 +201,4 @@ s.addText("MeriBaari", { x: 0.8, y: 4.55, w: 11.7, h: 0.8, fontFace: HF, fontSiz
 s.addText("41 Passing Tests  |  8-Speaker TORGO Benchmark (-49.9% Rel. WER)  |  1-Click Live /demo  |  Docker & Render Ready", { x: 0.8, y: 5.55, w: 11.7, h: 0.5, fontFace: BF, fontSize: 15.5, color: "CBD5E1", margin: 0, isTextBox: true });
 s.addText("GHCI 27 Hackathon — Problem Statement 2: Accessible Learning", { x: 0.8, y: 6.2, w: 11.7, h: 0.4, fontFace: BF, fontSize: 13.5, color: "94A3B8", margin: 0, isTextBox: true });
 
-pres.writeFile({ fileName: path.join(__dirname, "MeriBaari_Deck.pptx") }).then(() => console.log("Written 12-slide MeriBaari_Deck.pptx"));
+pres.writeFile({ fileName: path.join(__dirname, "MeriBaari_Deck.pptx") }).then(() => console.log("Written 13-slide MeriBaari_Deck.pptx"));
