@@ -81,3 +81,66 @@ def test_extract_sentences():
 def test_build_lesson_without_key_is_rule_based():
     les = lessons.build_lesson("T", "Plants need light to grow well. Roots absorb water from the soil.", None, "", "m")
     assert les["generated_by"] == "rule-based" and len(les["sentences"]) == 2
+
+
+def test_whisper_adapter_lru_and_eviction(monkeypatch, tmp_path):
+    """Verify bounded LRU adapter hot-swapping and thread-safe RAM eviction without loading PyTorch."""
+    import sys
+    import threading
+    import types
+    from collections import OrderedDict
+    from app.asr import DemoASR, WhisperASR
+
+    assert DemoASR().evict_adapter("s1") is False
+
+    class FakePeft:
+        def __init__(self, base, first_id):
+            self.base = base
+            self.peft_config = {first_id: {}}
+            self.active = first_id
+
+        @classmethod
+        def from_pretrained(cls, base, path, adapter_name):
+            return cls(base, adapter_name)
+
+        def eval(self):
+            return self
+
+        def load_adapter(self, path, adapter_name):
+            self.peft_config[adapter_name] = {}
+
+        def set_adapter(self, adapter_name):
+            assert adapter_name in self.peft_config
+            self.active = adapter_name
+
+        def delete_adapter(self, adapter_name):
+            self.peft_config.pop(adapter_name, None)
+
+        def unload(self):
+            self.peft_config.clear()
+            return self.base
+
+    fake_peft_mod = types.SimpleNamespace(PeftModel=FakePeft)
+    monkeypatch.setitem(sys.modules, "peft", fake_peft_mod)
+
+    asr = object.__new__(WhisperASR)
+    asr.base = "base-model"
+    asr.peft = None
+    asr.max_loaded_adapters = 2
+    asr._adapter_lru = OrderedDict()
+    asr.lock = threading.Lock()
+
+    # Load s1, s2 -> both fit in cap=2; touch s1 so s2 becomes LRU; load s3 -> s2 is evicted
+    asr._adapter_model("s1", tmp_path / "s1")
+    asr._adapter_model("s2", tmp_path / "s2")
+    asr._adapter_model("s1", tmp_path / "s1")
+    asr._adapter_model("s3", tmp_path / "s3")
+    assert set(asr.peft.peft_config.keys()) == {"s1", "s3"}
+    assert asr.peft.active == "s3"
+
+    # Explicit eviction on student deletion clears RAM; evicting last adapter unloads cleanly
+    assert asr.evict_adapter("s1") is True
+    assert set(asr.peft.peft_config.keys()) == {"s3"}
+    assert asr.evict_adapter("missing") is False
+    assert asr.evict_adapter("s3") is True
+    assert asr.peft is None and asr.base == "base-model"

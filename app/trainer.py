@@ -54,7 +54,7 @@ class Trainer:
             import numpy as np
             import torch
             from peft import LoraConfig, get_peft_model
-            from transformers import (Seq2SeqTrainer, Seq2SeqTrainingArguments,
+            from transformers import (EarlyStoppingCallback, Seq2SeqTrainer, Seq2SeqTrainingArguments,
                                       WhisperForConditionalGeneration, WhisperProcessor)
 
             proc = WhisperProcessor.from_pretrained(self.model_id, language=self.language, task="transcribe")
@@ -74,7 +74,12 @@ class Trainer:
                 b["labels"] = labels
                 return b
 
-            job.message = "Training the personal model"
+            job.message = "Training the personal model (validation-gated)"
+            # Deterministic 85/15 train/validation split (at least 2 val clips) so we never deploy an overfit adapter.
+            n_val = max(2, len(items) // 6) if len(items) >= 6 else 0
+            val_items = items[-n_val:] if n_val else []
+            train_items = items[:-n_val] if n_val else items
+
             model = WhisperForConditionalGeneration.from_pretrained(self.model_id)
             model.generation_config.language, model.generation_config.task = self.language, "transcribe"
             model.config.forced_decoder_ids = None
@@ -82,21 +87,53 @@ class Trainer:
             model.enable_input_require_grads()
             out = adapter_dir(self.data_dir, job.student_id)
             tmp = out.with_name(out.name + ".tmp")
+            if tmp.exists():
+                shutil.rmtree(tmp, ignore_errors=True)
             args = Seq2SeqTrainingArguments(
                 output_dir=str(tmp / "ckpt"), per_device_train_batch_size=4, gradient_accumulation_steps=2,
                 learning_rate=1e-4, num_train_epochs=10, warmup_steps=5, fp16=torch.cuda.is_available(),
-                logging_steps=5, save_strategy="no", remove_unused_columns=False, label_names=["labels"], report_to=[])
-            Seq2SeqTrainer(model=model, args=args, train_dataset=items, data_collator=collate).train()
+                logging_steps=5,
+                eval_strategy="epoch" if val_items else "no",
+                save_strategy="epoch" if val_items else "no",
+                save_total_limit=1,
+                load_best_model_at_end=bool(val_items),
+                metric_for_best_model="eval_loss",
+                greater_is_better=False,
+                remove_unused_columns=False, label_names=["labels"], report_to=[])
+            callbacks = [EarlyStoppingCallback(early_stopping_patience=3)] if val_items else []
+            seq_trainer = Seq2SeqTrainer(
+                model=model, args=args, train_dataset=train_items,
+                eval_dataset=val_items or None, data_collator=collate, callbacks=callbacks)
+
+            base_val_loss = None
+            if val_items:
+                with model.disable_adapter():
+                    base_val_loss = float(seq_trainer.evaluate(eval_dataset=val_items)["eval_loss"])
+
+            seq_trainer.train()
+
+            best_val_loss = None
+            if val_items:
+                best_val_loss = float(seq_trainer.evaluate(eval_dataset=val_items)["eval_loss"])
+                if base_val_loss is not None and best_val_loss >= base_val_loss:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    job.state = "done"
+                    job.message = (
+                        f"Kept general model (val loss {best_val_loss:.2f} did not beat general {base_val_loss:.2f}; "
+                        "record more sentences and try again)."
+                    )
+                    return
+
             if tmp.exists():
                 shutil.rmtree(tmp / "ckpt", ignore_errors=True)
             model.save_pretrained(str(tmp))
             if out.exists():
                 shutil.rmtree(out)
             tmp.rename(out)
-            # Drop any cached older adapter for this student so the new one is loaded.
-            peft = getattr(self.asr, "peft", None)
-            if peft is not None and job.student_id in peft.peft_config:
-                peft.delete_adapter(job.student_id)
-            job.state, job.message = "done", "Personal model ready"
+            # Thread-safely drop any cached older adapter so the new one is loaded on next inference.
+            if hasattr(self.asr, "evict_adapter"):
+                self.asr.evict_adapter(job.student_id)
+            suffix = f" (val loss {base_val_loss:.2f} -> {best_val_loss:.2f})" if best_val_loss is not None else ""
+            job.state, job.message = "done", f"Personal model ready{suffix}"
         except Exception as e:  # report to the teacher UI; never crash the server
             job.state, job.message = "failed", f"Training failed: {e}"

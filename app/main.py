@@ -159,9 +159,7 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
             Path(r["path"]).unlink(missing_ok=True)
         shutil.rmtree(cfg.data_dir / "recordings" / sid, ignore_errors=True)
         shutil.rmtree(adapter_dir(cfg.data_dir, sid), ignore_errors=True)
-        peft = getattr(engine, "peft", None)
-        if peft is not None and sid in getattr(peft, "peft_config", {}):
-            peft.delete_adapter(sid)
+        engine.evict_adapter(sid)
         for t in ("recordings", "answers", "holds"):
             db.run(f"DELETE FROM {t} WHERE student_id=?", (sid,))
         db.run("DELETE FROM students WHERE id=?", (sid,))

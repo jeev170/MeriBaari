@@ -32,7 +32,7 @@ class Settings:
             teacher_pin=pin,
             pin_was_generated=generated,
             asr_mode=os.environ.get("MERIBAARI_ASR", "demo").lower(),
-            whisper_model=os.environ.get("MERIBAARI_WHISPER_MODEL", "openai/whisper-small"),
+            whisper_model=os.environ.get("MERIBAARI_WHISPER_MODEL", "openai/whisper-base.en"),
             whisper_language=os.environ.get("MERIBAARI_LANGUAGE", "en"),
             anthropic_key=os.environ.get("ANTHROPIC_API_KEY", "").strip(),
             llm_model=os.environ.get("MERIBAARI_LLM_MODEL", "claude-sonnet-4-5"),

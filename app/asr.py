@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 import io
 import threading
 import wave
@@ -23,6 +24,9 @@ def has_adapter(data_dir: Path, student_id: str) -> bool:
 class DemoASR:
     name = "demo mode (scripted, not real recognition)"
     is_demo = True
+
+    def evict_adapter(self, student_id: str) -> bool:
+        return False
 
     def transcribe(self, wav: bytes, student_id: str | None = None, adapter: Path | None = None,
                    hint: str = "", use_adapter: bool = True) -> list[dict]:
@@ -42,7 +46,7 @@ class DemoASR:
 class WhisperASR:
     is_demo = False
 
-    def __init__(self, model_id: str, language: str):
+    def __init__(self, model_id: str, language: str, max_loaded_adapters: int = 16):
         import numpy as np  # noqa: F401
         import torch
         from transformers import WhisperForConditionalGeneration, WhisperProcessor
@@ -52,6 +56,8 @@ class WhisperASR:
         self.processor = WhisperProcessor.from_pretrained(model_id)
         self.base = WhisperForConditionalGeneration.from_pretrained(model_id).to(self.device).eval()
         self.peft = None  # PeftModel wrapping base once the first adapter is loaded
+        self.max_loaded_adapters = max(1, int(max_loaded_adapters))
+        self._adapter_lru: OrderedDict[str, None] = OrderedDict()
         self.lock = threading.Lock()
         self.name = f"Whisper ({model_id}) on {self.device}"
 
@@ -62,8 +68,29 @@ class WhisperASR:
             self.peft = PeftModel.from_pretrained(self.base, str(adapter), adapter_name=student_id).eval()
         elif student_id not in self.peft.peft_config:
             self.peft.load_adapter(str(adapter), adapter_name=student_id)
+        self._adapter_lru.pop(student_id, None)
+        self._adapter_lru[student_id] = None
         self.peft.set_adapter(student_id)
+        while len(self._adapter_lru) > self.max_loaded_adapters:
+            evict_id, _ = self._adapter_lru.popitem(last=False)
+            if evict_id != student_id and evict_id in self.peft.peft_config:
+                self.peft.delete_adapter(evict_id)
         return self.peft
+
+    def evict_adapter(self, student_id: str) -> bool:
+        """Thread-safely remove a student's LoRA adapter from RAM/VRAM."""
+        with self.lock:
+            self._adapter_lru.pop(student_id, None)
+            if self.peft is None or student_id not in getattr(self.peft, "peft_config", {}):
+                return False
+            if len(self.peft.peft_config) <= 1 and hasattr(self.peft, "unload"):
+                self.base = self.peft.unload()
+                self.peft = None
+            else:
+                self.peft.delete_adapter(student_id)
+                if not self.peft.peft_config:
+                    self.peft = None
+            return True
 
     def _decode(self, model, feats, beams=5, n=3) -> list[dict]:
         torch = self.torch
