@@ -57,7 +57,12 @@ class Trainer:
             from transformers import (EarlyStoppingCallback, Seq2SeqTrainer, Seq2SeqTrainingArguments,
                                       WhisperForConditionalGeneration, WhisperProcessor)
 
-            proc = WhisperProcessor.from_pretrained(self.model_id, language=self.language, task="transcribe")
+            is_multilingual = not self.model_id.endswith(".en")
+            proc = (
+                WhisperProcessor.from_pretrained(self.model_id, language=self.language, task="transcribe")
+                if is_multilingual
+                else WhisperProcessor.from_pretrained(self.model_id)
+            )
             items = []
             for r in recordings:
                 with wave.open(r["path"]) as w:
@@ -81,7 +86,8 @@ class Trainer:
             train_items = items[:-n_val] if n_val else items
 
             model = WhisperForConditionalGeneration.from_pretrained(self.model_id)
-            model.generation_config.language, model.generation_config.task = self.language, "transcribe"
+            if getattr(model.generation_config, "is_multilingual", is_multilingual):
+                model.generation_config.language, model.generation_config.task = self.language, "transcribe"
             model.config.forced_decoder_ids = None
             model = get_peft_model(model, LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, target_modules=["q_proj", "v_proj"]))
             model.enable_input_require_grads()

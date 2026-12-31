@@ -144,3 +144,50 @@ def test_whisper_adapter_lru_and_eviction(monkeypatch, tmp_path):
     assert asr.evict_adapter("missing") is False
     assert asr.evict_adapter("s3") is True
     assert asr.peft is None and asr.base == "base-model"
+
+
+def test_whisper_decode_skips_language_for_english_only_model():
+    """English-only .en Whisper models raise ValueError if language/task are passed to generate()."""
+    import contextlib
+    import types
+    from app.asr import WhisperASR
+
+    calls = []
+
+    class FakeModel:
+        def __init__(self, is_multilingual):
+            self.generation_config = types.SimpleNamespace(is_multilingual=is_multilingual)
+
+        def generate(self, **kwargs):
+            calls.append(kwargs)
+            return types.SimpleNamespace(sequences=[[1, 2]], sequences_scores=None)
+
+    class FakeProc:
+        def batch_decode(self, seqs, skip_special_tokens=True):
+            return ["hello world"]
+
+    fake_torch = types.SimpleNamespace(no_grad=contextlib.nullcontext)
+
+    for model_id, is_multi in [("openai/whisper-base.en", False), ("openai/whisper-base", True)]:
+        asr = object.__new__(WhisperASR)
+        asr.torch = fake_torch
+        asr.language = "en"
+        asr.model_id = model_id
+        asr.processor = FakeProc()
+        asr.base = FakeModel(is_multi)
+        res = asr._decode(asr.base, feats="feats")
+        assert res == [{"text": "hello world", "confidence": 0.0}]
+
+    assert "language" not in calls[0] and "task" not in calls[0]
+    assert calls[0]["no_repeat_ngram_size"] == 3
+    assert calls[1]["language"] == "en" and calls[1]["task"] == "transcribe"
+
+
+def test_prepare_torgo_clean_transcript_filters_xxx():
+    """TORGO bare 'xxx' unintelligible placeholders must be rejected by clean_transcript()."""
+    from training.prepare_torgo import clean_transcript
+
+    for bad in ("xxx", "XXX", "  xxx  ", "[sigh] xxx", "[click]", "", "   "):
+        assert clean_transcript(bad) is None
+    assert clean_transcript("The box contained three sweaters.") == "The box contained three sweaters."
+    assert clean_transcript("[read] explore") == "explore"

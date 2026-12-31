@@ -92,12 +92,27 @@ class WhisperASR:
                     self.peft = None
             return True
 
+    def _is_multilingual(self) -> bool:
+        gen_cfg = getattr(self.base, "generation_config", None)
+        if gen_cfg is not None and hasattr(gen_cfg, "is_multilingual"):
+            return bool(gen_cfg.is_multilingual)
+        return not self.model_id.endswith(".en")
+
     def _decode(self, model, feats, beams=5, n=3) -> list[dict]:
         torch = self.torch
+        gen_kwargs = {
+            "input_features": feats,
+            "num_beams": beams,
+            "num_return_sequences": n,
+            "no_repeat_ngram_size": 3,
+            "output_scores": True,
+            "return_dict_in_generate": True,
+        }
+        if self._is_multilingual():
+            gen_kwargs["language"] = self.language
+            gen_kwargs["task"] = "transcribe"
         with torch.no_grad():
-            out = model.generate(input_features=feats, language=self.language, task="transcribe",
-                                 num_beams=beams, num_return_sequences=n, no_repeat_ngram_size=3,
-                                 output_scores=True, return_dict_in_generate=True)
+            out = model.generate(**gen_kwargs)
         texts = self.processor.batch_decode(out.sequences, skip_special_tokens=True)
         scores = out.sequences_scores.exp().tolist() if getattr(out, "sequences_scores", None) is not None else [0.0] * len(texts)
         seen, res = set(), []

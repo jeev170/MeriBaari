@@ -17,8 +17,8 @@ def clean_transcript(text):
     # Remove unnecessary whitespace
     text = re.sub(r"\s+", " ", text).strip()
 
-    # Reject empty or non-lexical transcripts
-    if not text or not re.search(r"[A-Za-z]", text):
+    # Reject empty, non-lexical, or TORGO unintelligible placeholder ('xxx') transcripts
+    if not text or not re.search(r"[A-Za-z]", text) or re.fullmatch(r"x+", text, flags=re.IGNORECASE):
         return None
 
     return text
