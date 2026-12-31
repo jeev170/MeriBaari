@@ -53,7 +53,7 @@ class Settings:
         return self.data_dir
 
     def secret_key(self) -> str:
-        """Signing key persisted in the data dir so sessions survive restarts."""
+        """Key for opaque session IDs. Sessions expire on restart."""
         p = self.data_dir / "secret.key"
         if not p.exists():
             self.ensure_data_dir()

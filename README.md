@@ -12,7 +12,7 @@ lesson has moved on. MeriBaari addresses both: it **learns her voice**, and it *
 | Live sandbox (`/demo`) | 1-click side-by-side Student + Teacher sandbox with scoped demo-only permissions (cannot read, export, train, or delete real student records; both `GET /demo` and `POST /api/demo/bootstrap` return `403` when `MERIBAARI_ASR=whisper`). |
 | Student app (`/`) | Sign in with a personal code. Record enrolment sentences. In class: hear the question, **Hold my turn** (two-way live SSE), speak, tap the candidate you meant, answer is read aloud. Large 88px buttons, keyboard and screen-reader friendly. |
 | Teacher dashboard (`/teacher`) | PIN sign-in. Live "X has something to say" alert, hold controls, confirmed answers, student management, lesson creation, one-click validation-gated personal-model build, CSV export, **delete all of a student's data** (disk + DB + RAM). |
-| Personal model | `openai/whisper-base.en` plus a small per-student LoRA adapter (`r=8, alpha=16`) trained with early stopping & validation-loss gating (`app/trainer.py`), hot-swapped via bounded LRU cache (`app/asr.py`). |
+| Personal model | `openai/whisper-base.en` plus a small per-student LoRA adapter (`r=8, alpha=16`) trained with early stopping & validation loss and decoded WER/CER checks (`app/trainer.py`), hot-swapped via bounded LRU cache (`app/asr.py`). |
 | Before / after | When a personal model exists, the student screen also shows what the *general* model heard. |
 | GenAI lessons | A language model (Anthropic API, optional) writes practice sentences and questions from a chapter; rule-based fallback works offline. It never sees student audio or answers. |
 | Evaluation | `training/` scripts compare general vs personalised Whisper on held-out TORGO sentences (word error rate, data-size curve). |
@@ -29,14 +29,16 @@ Open `/demo` for an instant 1-click side-by-side Student + Teacher walkthrough, 
 ## Run it for real (GPU)
     pip install -r requirements-ml.txt
     MERIBAARI_ASR=whisper MERIBAARI_TEACHER_PIN=... uvicorn app.main:app --port 8000
-Then: student records ~40 sentences -> teacher clicks **Build model** -> the student's answers use their own adapter.
+Then: student records ~40 sentences -> teacher clicks **Build model** -> the app activates the adapter only if it passes validation.
 Microphone access needs **https** (or localhost). See `docs/DEPLOYMENT.md`.
 
 ## Tests
-    pip install -r requirements-dev.txt && python -m pytest -q      # 50 tests
-Includes 43 web-app/API/security/audio/Whisper-guard/isolation/cancellation/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
+    pip install -r requirements-dev.txt && python -m pytest -q      # 61 tests
+Includes 54 web-app/API/security/audio/Whisper-guard/isolation/cancellation/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
 
-## Verified TORGO Benchmark Results
+## Historical TORGO benchmark results
+
+The 75-clip result below measures the research pipeline. The app's 40-clip evaluation is pending. See [evaluation instructions](docs/EVALUATION.md).
 Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, 2,880 valid head-mic utterances, 172 min of audio) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari_FM_EarlyStopping.ipynb`, and `results/`.
 
 ![8-Speaker Macro WER and CER Learning Curve](results/graphs/macro_wer_cer_curve.png)
@@ -61,3 +63,7 @@ MeriBaari uses persistent SQLite storage, `ffmpeg`, and Server-Sent Events (`/ev
 ## Honest status
 - **Verified:** Full web app & API, auth/rate-limiting, guardian consent, one-click erasure, `ffmpeg` 16 kHz audio conversion, Docker build + `/api/health`, enterprise Student & Teacher UI + two-way live SSE in Chromium, real Whisper + PEFT LoRA app inference/training, and the full 8-speaker (52-adapter) TORGO dysarthria benchmark (`results/`).
 - **Limitations / Next steps:** TORGO measures English head-mic read speech across 8 speakers (single seed, small held-out test sets of 12–56 clips); classroom usefulness of Hold My Turn and Indian-English / multilingual dysarthric speech require a consented school pilot.
+
+## Updating an existing installation
+
+Stop the previous server and back up the data directory before upgrading. Start one application worker. SQLite adds a workspace column to existing students and lessons, assigning existing rows to the PIN-protected classroom. Review any older demonstration records there. Each new demo gets its own workspace. Sessions expire after 12 hours or a server restart. Sign in again after upgrading.

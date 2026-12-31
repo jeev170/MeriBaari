@@ -6,7 +6,7 @@ Only the small adapter is trained; the base model is untouched.
 from __future__ import annotations
 
 from collections import defaultdict
-import io
+import math
 import random
 import re
 import shutil
@@ -53,6 +53,13 @@ class TrainJob:
     thread: threading.Thread | None = None
 
 
+def passes_gate(loss, baseline_loss, candidate, baselines):
+    """Require lower loss and WER, with no CER or blank-output regression."""
+    return (math.isfinite(loss) and math.isfinite(baseline_loss) and loss < baseline_loss
+            and bool(baselines) and all(candidate[0] < old[0] and candidate[1] <= old[1]
+                                        and candidate[2] <= old[2] for old in baselines))
+
+
 class Trainer:
     def __init__(self, data_dir: Path, model_id: str, language: str, asr):
         self.data_dir, self.model_id, self.language, self.asr = data_dir, model_id, language, asr
@@ -66,7 +73,7 @@ class Trainer:
     def start(self, student_id: str, recordings: list[dict]) -> TrainJob:
         with self._lock:
             cur = self.jobs.get(student_id)
-            if cur and cur.state in ("queued", "running") and not cur.cancelled.is_set():
+            if cur and (cur.state in ("queued", "running") or (cur.thread and cur.thread.is_alive())):
                 return cur
             job = TrainJob(student_id, n_recordings=len(recordings))
             self.jobs[student_id] = job
@@ -101,6 +108,7 @@ class Trainer:
         return True
 
     def _run(self, job: TrainJob, recordings: list[dict]) -> None:
+        tmp = None
         try:
             job.state, job.message = "running", "Preparing recordings"
             import librosa  # noqa: F401  (loaded by dataset builder below)
@@ -134,13 +142,13 @@ class Trainer:
                 with wave.open(r["path"]) as w:
                     audio = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype("float32") / 32768.0
                 feats = proc.feature_extractor(audio, sampling_rate=16000).input_features[0]
-                items.append({"prompt": r["prompt"], "input_features": feats, "labels": proc.tokenizer(r["prompt"]).input_ids})
+                items.append({"path": r["path"], "prompt": r["prompt"], "input_features": feats, "labels": proc.tokenizer(r["prompt"]).input_ids})
 
             def collate(batch):
                 b = proc.feature_extractor.pad([{"input_features": x["input_features"]} for x in batch], return_tensors="pt")
                 lab = proc.tokenizer.pad([{"input_ids": x["labels"]} for x in batch], return_tensors="pt")
                 labels = lab["input_ids"].masked_fill(lab.attention_mask.ne(1), -100)
-                if (labels[:, 0] == proc.tokenizer.bos_token_id).all():
+                if (labels[:, 0] == model.config.decoder_start_token_id).all():
                     labels = labels[:, 1:]
                 b["labels"] = labels
                 return b
@@ -178,6 +186,27 @@ class Trainer:
                 model=model, args=args, train_dataset=train_items,
                 eval_dataset=val_items or None, data_collator=collate, callbacks=callbacks)
 
+            import jiwer
+            refs = [_norm_prompt(row["prompt"]) for row in val_items]
+
+            def scores(texts):
+                hyps = [_norm_prompt(t) for t in texts]
+                return jiwer.wer(refs, hyps), jiwer.cer(refs, hyps), hyps.count("")
+
+            def deployed_scores(personal):
+                texts = []
+                for row in val_items:
+                    if job.cancelled.is_set():
+                        raise InterruptedError
+                    answers = self.asr.transcribe(Path(row["path"]).read_bytes(), job.student_id,
+                                                  out, use_adapter=personal)
+                    texts.append(answers[0]["text"] if answers else "")
+                return scores(texts)
+
+            baselines = [deployed_scores(False)]
+            if (out / "adapter_config.json").is_file():
+                baselines.append(deployed_scores(True))
+
             base_val_loss = None
             if val_items and not job.cancelled.is_set():
                 with model.disable_adapter():
@@ -196,14 +225,24 @@ class Trainer:
             best_val_loss = None
             if val_items:
                 best_val_loss = float(seq_trainer.evaluate(eval_dataset=val_items)["eval_loss"])
-                if base_val_loss is not None and best_val_loss >= base_val_loss:
-                    shutil.rmtree(tmp, ignore_errors=True)
+                texts = []
+                model.eval()
+                with torch.inference_mode():
+                    for row in val_items:
+                        if job.cancelled.is_set():
+                            return
+                        feats = torch.as_tensor(row["input_features"], device=model.device).unsqueeze(0)
+                        options = {"language": self.language, "task": "transcribe"} if is_multilingual else {}
+                        ids = model.generate(input_features=feats, num_beams=5, num_return_sequences=3,
+                                             no_repeat_ngram_size=3, **options)
+                        choices = proc.batch_decode(ids, skip_special_tokens=True)
+                        texts.append(next((t for t in choices if t.strip()), ""))
+                candidate = scores(texts)
+                if not passes_gate(best_val_loss, base_val_loss, candidate, baselines):
                     kept = "existing personal model" if out.exists() else "general model"
                     job.state = "done"
-                    job.message = (
-                        f"Kept {kept} (val loss {best_val_loss:.2f} did not beat baseline {base_val_loss:.2f}; "
-                        "record more sentences and try again)."
-                    )
+                    job.message = (f"Kept {kept}. Validation checks failed "
+                                   f"(candidate WER {candidate[0]:.1%}, general WER {baselines[0][0]:.1%}).")
                     return
 
             with self._lock:
@@ -213,9 +252,17 @@ class Trainer:
                 if tmp.exists():
                     shutil.rmtree(tmp / "ckpt", ignore_errors=True)
                 model.save_pretrained(str(tmp))
+                backup = tmp / "previous"
                 if out.exists():
-                    shutil.rmtree(out)
-                tmp.rename(out)
+                    out.rename(backup)
+                try:
+                    tmp.rename(out)
+                except OSError:
+                    if backup.exists():
+                        backup.rename(out)
+                    raise
+                if (out / "previous").exists():
+                    shutil.rmtree(out / "previous")
             # Thread-safely drop any cached older adapter so the new one is loaded on next inference.
             if hasattr(self.asr, "evict_adapter"):
                 self.asr.evict_adapter(job.student_id)
@@ -224,3 +271,6 @@ class Trainer:
         except Exception as e:  # report to the teacher UI; never crash the server
             if not job.cancelled.is_set():
                 job.state, job.message = "failed", f"Training failed: {e}"
+        finally:
+            if tmp is not None and tmp.exists() and not (tmp / "previous").exists():
+                shutil.rmtree(tmp, ignore_errors=True)

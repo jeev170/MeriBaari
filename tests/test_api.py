@@ -78,7 +78,7 @@ def test_transcribe_returns_candidates_and_flags_demo(student_client):
 
 
 def _speak_and_confirm(c, hint, question=None, seconds=1.0):
-    tr = c.post("/api/transcribe", data={"hint": hint}, files=wavfile()).json()
+    tr = c.post("/api/transcribe", data={"hint": hint, "question": question or ""}, files=wavfile()).json()
     chosen = tr["candidates"][0]["text"]
     return c.post("/api/confirm", json={
         "recognition_id": tr["recognition_id"],

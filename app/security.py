@@ -1,6 +1,8 @@
 """Signed session tokens and a small login rate limiter."""
 from __future__ import annotations
 
+import secrets
+import threading
 import hashlib
 import hmac
 import time
@@ -10,19 +12,28 @@ class Signer:
     def __init__(self, secret: str):
         self._k = secret.encode()
 
+        self._sessions = {}
+        self._lock = threading.Lock()
+
     def sign(self, kind: str, ident: str) -> str:
-        msg = f"{kind}:{ident}"
-        mac = hmac.new(self._k, msg.encode(), hashlib.sha256).hexdigest()[:40]
-        return f"{msg}:{mac}"
+        nonce = secrets.token_hex(24)
+        token = hmac.new(self._k, nonce.encode(), hashlib.sha256).hexdigest()
+        now = time.monotonic()
+        with self._lock:
+            self._sessions = {k: v for k, v in self._sessions.items() if v[2] > now}
+            self._sessions[token] = (kind, ident, now + 43200)
+        return token
+
+    def revoke(self, token):
+        with self._lock:
+            self._sessions.pop(token, None)
 
     def verify(self, token: str | None, kind: str) -> str | None:
-        if not token:
-            return None
-        parts = token.split(":")
-        if len(parts) != 3 or parts[0] != kind:
-            return None
-        good = hmac.new(self._k, f"{parts[0]}:{parts[1]}".encode(), hashlib.sha256).hexdigest()[:40]
-        return parts[1] if hmac.compare_digest(good, parts[2]) else None
+        with self._lock:
+            entry = self._sessions.get(token)
+            if entry and entry[0] == kind and entry[2] > time.monotonic():
+                return entry[1]
+        return None
 
 
 class RateLimiter:
