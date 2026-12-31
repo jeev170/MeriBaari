@@ -158,7 +158,7 @@ const tblRows = [
   ],
   ["F01", "12", "94.74%", "47.37%", "47.37% (75)", "Cut in half in 50 clips (1.8 min audio)"],
   ["F03", "56", "55.88%", "59.80%", "49.02% (400)", "Needs >=100 clips; negative transfer <100"],
-  ["F04", "25", "50.98%", "33.33%", "43.14% (150)", "31.37% at n=50; CER spike from 2 'xxx' loops"],
+  ["F04", "25", "50.98%", "33.33%", "43.14% (150)", "31.37% at n=50; 395% CER -> 12.72% w/o 4 'xxx'"],
   ["M01", "37", "271.43%", "70.00%", "67.14% (200)", "Massive gain (64.29% at n=150, -76% rel.)"],
   ["M02", "40", "89.55%", "55.22%", "47.76% (200)", "Steady gain with more recordings"],
   ["M03", "41", "8.53%", "8.53%", "7.75% (200)", "Strong baseline; n=10 degraded to 89.9%"],
@@ -171,7 +171,7 @@ s.addTable(tblRows, {
   colW: [1.0, 0.85, 1.48, 1.32, 1.75, 5.6]
 });
 s.addShape(pres.ShapeType.roundRect, { x: 0.65, y: 5.4, w: 12.0, h: 1.62, fill: { color: "FFFBEB" }, line: { color: AMBER, width: 1.2 }, rectRadius: 0.12 });
-s.addText("Real Held-Out Transcripts (M05, unseen test) & Diagnosed Failure Cases:\n• \"The box contained three sweaters.\" → General: \"contains three few letters\" | Personalised: \"The box contained three sweaters.\" (0% WER)\n• \"I looked up and noticed two old men.\" → General: \"I licked up and looked at the old men.\" | Personalised: Exact match (0% WER)\n• Diagnosed F04 CER spike: 2 non-speech 'xxx' clips hit 130-token greedy repetition loops ('singsingsing...') → motivates no_repeat_ngram_size=3 & Her Words Only; M03 (n=10) motivates validation-gated fallback.", {
+s.addText("Real Held-Out Transcripts (M05, unseen test) & Diagnosed Failure Cases:\n• \"The box contained three sweaters.\" → General: \"contains three few letters\" | Personalised: \"The box contained three sweaters.\" (0% WER)\n• \"I looked up and noticed two old men.\" → General: \"I licked up and looked at the old men.\" | Personalised: Exact match (0% WER)\n• Diagnosed F04 CER spike: 4 invalid 'xxx' labels (2 hit 130-token loops); excluding them drops the same model's CER from 395.0% → 12.72% (vs. 16.67% general) → motivates no_repeat_ngram_size=3, data hygiene & Her Words Only; M03 (n=10) motivates validation-loss gating.", {
   x: 0.82, y: 5.48, w: 11.66, h: 1.46, fontFace: BF, fontSize: 12.0, color: "78350F", margin: 0, valign: "middle", isTextBox: true
 });
 
