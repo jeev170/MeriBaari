@@ -191,3 +191,57 @@ def test_prepare_torgo_clean_transcript_filters_xxx():
         assert clean_transcript(bad) is None
     assert clean_transcript("The box contained three sweaters.") == "The box contained three sweaters."
     assert clean_transcript("[read] explore") == "explore"
+
+
+def test_trainer_prompt_grouped_split_zero_leakage():
+    """Repeated prompts must stay together in either train or val (zero prompt overlap)."""
+    from app.trainer import _norm_prompt, prompt_grouped_split
+
+    items = [
+        {"prompt": "Plants need light."},
+        {"prompt": "plants need light!"},
+        {"prompt": "Roots absorb water."},
+        {"prompt": "Roots absorb water"},
+        {"prompt": "Leaves make food."},
+        {"prompt": "Stems carry water."},
+        {"prompt": "Flowers make seeds."},
+        {"prompt": "Sunlight gives energy."},
+    ]
+    tr, va = prompt_grouped_split(items, val_ratio=0.25, seed=42)
+    assert tr and va and len(tr) + len(va) == len(items)
+    tr_keys = {_norm_prompt(x["prompt"]) for x in tr}
+    va_keys = {_norm_prompt(x["prompt"]) for x in va}
+    assert tr_keys.isdisjoint(va_keys)
+
+
+def test_trainer_cancel_and_cleanup_stops_active_job_and_wipes_tmp(tmp_path):
+    """Deleting a student mid-training must cancel the job and erase both adapter and .tmp dirs."""
+    import threading
+    from app.asr import DemoASR, adapter_dir
+    from app.trainer import Trainer, TrainJob
+
+    tr = Trainer(tmp_path, "openai/whisper-base.en", "en", DemoASR())
+    sid = "stu123"
+    adir = adapter_dir(tmp_path, sid)
+    tdir = adir.with_name(adir.name + ".tmp")
+    adir.mkdir(parents=True)
+    (tdir / "ckpt").mkdir(parents=True)
+    (adir / "adapter_config.json").write_text("{}")
+    (tdir / "ckpt" / "weights.bin").write_bytes(b"123")
+
+    stopped = threading.Event()
+    job = TrainJob(sid, state="running", n_recordings=10)
+
+    def fake_train():
+        job.cancelled.wait(timeout=2.0)
+        stopped.set()
+
+    t = threading.Thread(target=fake_train, daemon=True)
+    job.thread = t
+    tr.jobs[sid] = job
+    t.start()
+
+    tr.cancel_and_cleanup(sid, timeout=2.0)
+    assert job.cancelled.is_set() and stopped.is_set()
+    assert sid not in tr.jobs
+    assert not adir.exists() and not tdir.exists()

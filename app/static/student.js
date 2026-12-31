@@ -348,7 +348,7 @@ $("speakBtn").onclick = async () => {
       const r = await api("/api/transcribe", { method: "POST", body: fd });
       S.lastPersonal = r.personalised;
       $("classTimer").textContent = "0:00";
-      showCands(r.candidates, r.personalised, r.general);
+      showCands(r.candidates, r.personalised, r.general, r.recognition_id);
     } else {
       S.busy = true;
       $("speakBtn").disabled = true;
@@ -382,7 +382,7 @@ $("speakBtn").onclick = async () => {
   $("speakBtn").disabled = false;
 };
 
-function showCands(c, personal, general) {
+function showCands(c, personal, general, recognitionId) {
   $("candCard").hidden = false; $("cands").innerHTML = "";
   $("candHead").textContent = c.length ? "Tap what you meant" : "I could not understand that";
   c.forEach((x, idx) => {
@@ -405,7 +405,7 @@ function showCands(c, personal, general) {
       badge.textContent = `${Math.round(x.confidence * 100)}%`;
       b.appendChild(badge);
     }
-    b.onclick = () => confirmAns(x.text, personal);
+    b.onclick = () => confirmAns(x.text, personal, recognitionId);
     $("cands").appendChild(b);
   });
   const g = $("general"); g.hidden = !general;
@@ -414,10 +414,10 @@ function showCands(c, personal, general) {
 }
 $("retry").onclick = () => { $("candCard").hidden = true; $("status").textContent = "Okay. Tap Speak and try again."; };
 
-async function confirmAns(text, personal) {
+async function confirmAns(text, personal, recognitionId) {
   const secs = S.startT ? (Date.now() - S.startT) / 1000 : null;
   try {
-    await post("/api/confirm", { text, question: curQ()?.text || null, attempts: S.attempts || 1, seconds: secs, personalised: !!personal });
+    await post("/api/confirm", { recognition_id: recognitionId, text, question: curQ()?.text || null, attempts: S.attempts || 1, seconds: secs, personalised: !!personal });
     S.lastConfirmed = text;
     $("candCard").hidden = true;
     $("doneCard").hidden = false;

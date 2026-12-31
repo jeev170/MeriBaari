@@ -57,6 +57,8 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
 
     subscribers: set[asyncio.Queue] = set()
     student_subscribers: dict[str, set[asyncio.Queue]] = {}
+    pending_recognitions: dict[str, dict] = {}  # recognition_id -> {student_id, candidates, personalised, attempts}
+    student_attempts: dict[str, int] = {}
 
     # ---------- helpers ----------
     async def publish(event: str, data: dict) -> None:
@@ -164,15 +166,26 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
         if not db.one("SELECT 1 FROM students WHERE id=?", (sid,)):
             raise HTTPException(404, "Student not found.")
         open_holds = [hold_row(h) for h in db.all("SELECT * FROM holds WHERE student_id=? AND status!='done'", (sid,))]
+        # Cancel any active training thread first and clean up adapter + temporary checkpoints.
+        trainer.cancel_and_cleanup(sid)
+        engine.evict_adapter(sid)
+        for rid, rec in list(pending_recognitions.items()):
+            if rec.get("student_id") == sid:
+                pending_recognitions.pop(rid, None)
+        student_attempts.pop(sid, None)
         for r in db.all("SELECT path FROM recordings WHERE student_id=?", (sid,)):
             Path(r["path"]).unlink(missing_ok=True)
-        shutil.rmtree(cfg.data_dir / "recordings" / sid, ignore_errors=True)
-        shutil.rmtree(adapter_dir(cfg.data_dir, sid), ignore_errors=True)
-        engine.evict_adapter(sid)
+        rec_dir = cfg.data_dir / "recordings" / sid
+        adir = adapter_dir(cfg.data_dir, sid)
+        tmp_dir = adir.with_name(adir.name + ".tmp")
+        for p in (rec_dir, adir, tmp_dir):
+            if p.exists():
+                shutil.rmtree(p)
+        if rec_dir.exists() or adir.exists() or tmp_dir.exists():
+            raise HTTPException(500, "Could not verify complete erasure of student files.")
         for t in ("recordings", "answers", "holds"):
             db.run(f"DELETE FROM {t} WHERE student_id=?", (sid,))
         db.run("DELETE FROM students WHERE id=?", (sid,))
-        trainer.jobs.pop(sid, None)
         for h in open_holds:
             done_h = {**h, "status": "done"}
             await publish("hold", done_h)
@@ -374,7 +387,17 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
             general = await asyncio.to_thread(engine.transcribe, wav, s["id"], adir, hint, False) if (compare and personal) else None
         except Exception as e:
             raise HTTPException(500, f"Recognition failed: {e}")
-        return {"candidates": cands, "personalised": personal, "general": general, "demo": engine.is_demo}
+        rec_id = uuid.uuid4().hex[:12]
+        student_attempts[s["id"]] = student_attempts.get(s["id"], 0) + 1
+        pending_recognitions[rec_id] = {
+            "student_id": s["id"],
+            "candidates": {c["text"].strip() for c in cands if c.get("text")},
+            "personalised": bool(personal),
+            "attempts": student_attempts[s["id"]],
+        }
+        while len(pending_recognitions) > 512:
+            pending_recognitions.pop(next(iter(pending_recognitions)))
+        return {"recognition_id": rec_id, "candidates": cands, "personalised": personal, "general": general, "demo": engine.is_demo}
 
     class HoldReq(BaseModel):
         question: str | None = None
@@ -419,6 +442,7 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
         return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
     class Confirm(BaseModel):
+        recognition_id: str = Field(min_length=1, max_length=64)
         text: str = Field(min_length=1, max_length=500)
         question: str | None = None
         attempts: int = Field(1, ge=1, le=50)
@@ -427,17 +451,27 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
 
     @app.post("/api/confirm")
     async def confirm(req: Confirm, s: dict = Depends(student)):
-        """The only path by which an answer is stored: text the student chose themselves."""
+        """The only path by which an answer is stored: a server-verified candidate the student chose."""
+        rec = pending_recognitions.get(req.recognition_id)
+        if not rec or rec["student_id"] != s["id"]:
+            raise HTTPException(400, "Recognition session expired or invalid. Please speak again.")
+        chosen = req.text.strip()
+        if chosen not in rec["candidates"]:
+            raise HTTPException(400, "Only a candidate produced from your recording can be confirmed.")
+        pending_recognitions.pop(req.recognition_id, None)
+        attempts = rec["attempts"]
+        personalised = rec["personalised"]
+        student_attempts.pop(s["id"], None)
         aid, now = uuid.uuid4().hex[:10], db.now()
         db.run("INSERT INTO answers VALUES(?,?,?,?,?,?,?,?)",
-               (aid, s["id"], req.question, req.text.strip(), req.attempts, req.seconds, int(req.personalised), now))
+               (aid, s["id"], req.question, chosen, attempts, req.seconds, int(personalised), now))
         for h in db.all("SELECT id FROM holds WHERE student_id=? AND status!='done'", (s["id"],)):
             db.run("UPDATE holds SET status='done', updated=? WHERE id=?", (now, h["id"]))
             hr = hold_row(db.one("SELECT * FROM holds WHERE id=?", (h["id"],)))
             await publish("hold", hr)
             await publish_student(s["id"], "hold", hr)
-        await publish("answer", {"id": aid, "student": s["name"], "question": req.question, "text": req.text.strip(),
-                                 "attempts": req.attempts, "seconds": req.seconds, "created": now})
+        await publish("answer", {"id": aid, "student": s["name"], "question": req.question, "text": chosen,
+                                 "attempts": attempts, "seconds": req.seconds, "created": now})
         return {"id": aid}
 
     @app.post("/api/demo/bootstrap")
@@ -466,6 +500,8 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
 
     @app.get("/demo")
     def demo_page():
+        if not engine.is_demo:
+            raise HTTPException(403, "Interactive demo sandbox is only available in demo mode.")
         return FileResponse(STATIC / "demo.html")
 
     @app.get("/favicon.ico", status_code=204)

@@ -4,7 +4,7 @@
 Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ipynb) using the modular scripts in `training/` (`prepare_torgo.py`, `prepare_splits.py`, `finetune_whisper_lora.py`, `evaluate.py`). Full metrics live in `results/aggregate_metrics.csv`, `results/metrics/*_metrics.json`, and `results/graphs/*_learning_curve.png`.
 
 - **Dataset:** TORGO head-microphone recordings across all **8 dysarthric speakers** (`F01, F03, F04, M01, M02, M03, M04, M05`), **2,880 valid utterances** (`172.16 min` audio; 118 invalid/short/missing recordings excluded; control speakers `FC*`/`MC*` excluded).
-- **Leak-free split protocol (`seed=42`):** Case/punctuation-normalised exact prompt groups assigned wholly to deterministic **80/10/10 train/validation/test** splits, verified by 7 unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). Nested prefixes (`10, 25, 50, 75, 100, 150, 200, 400`) trained from fresh base weights; fixed held-out test IDs verified via SHA-256 split digest.
+- **Leak-free split protocol (`seed=42`):** Case/punctuation-normalised exact prompt groups assigned wholly to deterministic **80/10/10 train/validation/test** splits, verified by 7 unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). Nested prefixes (`10, 25, 50, 75, 100, 150, 200, 400`) trained from fresh base weights; fixed held-out test IDs verified via SHA-256 manifest digest.
 - **Model & training:** `openai/whisper-base.en` (72.9M params) + LoRA (`r=8, alpha=16, dropout=0.05` on `q_proj`/`v_proj`, **294,912 trainable params = 0.4046%**), AdamW (`lr=1e-4`, `wd=0.01`), batch 1 × grad accum 8, FP16 AMP + gradient checkpointing, patience=8 early stopping on validation loss, RTX 4050 laptop GPU (6 GB).
 
 ## 2. Balanced 8-Speaker Macro Results (`n = 0..75`)
@@ -17,7 +17,7 @@ Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ip
 | 50 | 8 | 50.87% | 33.84% | 7 / 8 | 6 / 8 |
 | **75** | **8** | **48.66%** | **32.39%** | **6 / 8** | **7 / 8** |
 
-- At common size **`n = 75`**, speaker-macro WER fell by **48.53 pp (−49.93% relative)** and CER fell by **31.00 pp (−48.90% relative)**.
+- At common size **`n = 75`**, speaker-macro WER fell by **48.53 pp (−49.93% relative)** and CER fell by **31.00 pp (−48.90% relative)**. **Sensitivity check:** median speaker WER dropped **`92.15% → 51.30%`**, and excluding high-insertion speaker `M01` (`271.43% → 70.00%`), the remaining 7 speakers still improved from **`72.29% → 45.62%`** (**−36.90% relative**).
 - Across all **52 independently trained adapters**, WER improved in **44 runs**, tied in **2**, and worsened in **6**.
 - At each speaker's largest tested subset (`75–400` utterances), **all 8 / 8 speakers improved WER** (macro WER **45.04%**).
 

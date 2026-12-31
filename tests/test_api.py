@@ -77,6 +77,17 @@ def test_transcribe_returns_candidates_and_flags_demo(student_client):
     assert r["demo"] is True and r["personalised"] is False and len(r["candidates"]) >= 2
 
 
+def _speak_and_confirm(c, hint, question=None, seconds=1.0):
+    tr = c.post("/api/transcribe", data={"hint": hint}, files=wavfile()).json()
+    chosen = tr["candidates"][0]["text"]
+    return c.post("/api/confirm", json={
+        "recognition_id": tr["recognition_id"],
+        "text": chosen,
+        "question": question,
+        "seconds": seconds,
+    })
+
+
 def test_hold_flow_and_confirm_only_stores_chosen_text(student_client, teacher):
     c, _ = student_client
     h = c.post("/api/hold", json={"question": "Q?"}).json()
@@ -84,16 +95,27 @@ def test_hold_flow_and_confirm_only_stores_chosen_text(student_client, teacher):
     assert c.post("/api/hold", json={}).json()["id"] == h["id"]          # one active hold
     assert [x["id"] for x in teacher.get("/api/holds").json()] == [h["id"]]
     assert teacher.post(f"/api/holds/{h['id']}/status", json={"status": "holding"}).json()["status"] == "holding"
-    assert c.post("/api/confirm", json={"text": "Roots absorb water.", "question": "Q?", "attempts": 2, "seconds": 9.5}).status_code == 200
+    assert _speak_and_confirm(c, "Roots absorb water", question="Q?", seconds=9.5).status_code == 200
     assert teacher.get("/api/holds").json() == []                         # hold closed by confirming
     ans = teacher.get("/api/answers").json()
-    assert ans[0]["text"] == "Roots absorb water." and ans[0]["student"] == "Asha"
+    assert ans[0]["text"] == "Roots absorb water" and ans[0]["student"] == "Asha"
 
 
-def test_confirm_validation(student_client):
+def test_confirm_validation_and_server_side_enforcement(student_client, teacher):
     c, _ = student_client
-    assert c.post("/api/confirm", json={"text": ""}).status_code == 422
-    assert c.post("/api/confirm", json={"text": "x", "attempts": 0}).status_code == 422
+    assert c.post("/api/confirm", json={"recognition_id": "abc", "text": ""}).status_code == 422
+    assert c.post("/api/confirm", json={"recognition_id": "abc", "text": "x", "attempts": 0}).status_code == 422
+    # Forged / non-existent recognition_id rejected
+    assert c.post("/api/confirm", json={"recognition_id": "forged123", "text": "arbitrary"}).status_code == 400
+    # Real transcribe -> forged text not in candidates rejected; valid candidate succeeds once; replay rejected
+    tr = c.post("/api/transcribe", data={"hint": "Plants need light"}, files=wavfile()).json()
+    rid = tr["recognition_id"]
+    assert c.post("/api/confirm", json={"recognition_id": rid, "text": "AI invented answer"}).status_code == 400
+    # Even if client lies about personalised=True, server stores actual personalised=False
+    assert c.post("/api/confirm", json={"recognition_id": rid, "text": tr["candidates"][0]["text"], "personalised": True}).status_code == 200
+    assert teacher.get("/api/answers").json()[0]["personalised"] == 0
+    # One-time recognition_id cannot be replayed
+    assert c.post("/api/confirm", json={"recognition_id": rid, "text": tr["candidates"][0]["text"]}).status_code == 400
 
 
 def test_train_needs_recordings_and_demo_refuses(student_client, teacher):
@@ -108,7 +130,7 @@ def test_train_needs_recordings_and_demo_refuses(student_client, teacher):
 def test_delete_student_removes_everything(student_client, teacher, cfg):
     c, s = student_client
     c.post("/api/enrol/record", data={"prompt": "p"}, files=wavfile())
-    c.post("/api/confirm", json={"text": "hello"})
+    assert _speak_and_confirm(c, "hello").status_code == 200
     folder = cfg.data_dir / "recordings" / s["id"]
     assert folder.exists() and any(folder.iterdir())
     assert teacher.delete(f"/api/students/{s['id']}").json()["deleted"] is True
@@ -120,7 +142,7 @@ def test_delete_student_removes_everything(student_client, teacher, cfg):
 
 def test_export_csv(student_client, teacher):
     c, s = student_client
-    c.post("/api/confirm", json={"text": "my answer", "attempts": 1})
+    assert _speak_and_confirm(c, "my answer").status_code == 200
     r = teacher.get(f"/api/students/{s['id']}/export")
     assert r.status_code == 200 and "my answer" in r.text and r.headers["content-type"].startswith("text/csv")
 
@@ -161,12 +183,13 @@ def test_demo_bootstrap_works_in_demo_and_blocked_in_real_mode(client, cfg):
         name = "real"
         is_demo = False
     real_client = TestClient(create_app(cfg, asr=FakeRealASR()))
+    assert real_client.get("/demo").status_code == 403
     assert real_client.post("/api/demo/bootstrap").status_code == 403
 
 
 def test_delete_student_clears_open_holds_and_answers(student_client, teacher):
     c, s = student_client
-    assert c.post("/api/confirm", json={"text": "Chlorophyll."}).status_code == 200
+    assert _speak_and_confirm(c, "Chlorophyll").status_code == 200
     assert c.post("/api/hold", json={"question": "Next?"}).status_code == 200
     assert len(teacher.get("/api/holds").json()) == 1
     assert len(teacher.get("/api/answers").json()) == 1
@@ -212,6 +235,6 @@ def test_security_headers_and_csv_formula_guard(teacher, student_client):
     assert h.headers.get("x-frame-options") == "SAMEORIGIN"
     assert h.headers.get("referrer-policy") == "no-referrer"
 
-    assert c.post("/api/confirm", json={"question": "+Q", "text": "=CMD|'/C calc'!A0", "attempts": 1, "seconds": 1.0}).status_code == 200
+    assert _speak_and_confirm(c, "=CMD|'/C calc'!A0", question="+Q").status_code == 200
     csv_text = teacher.get(f"/api/students/{s['id']}/export").text
     assert "'+Q" in csv_text and "'=CMD|'/C calc'!A0" in csv_text

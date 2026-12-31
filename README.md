@@ -9,7 +9,7 @@ lesson has moved on. MeriBaari addresses both: it **learns her voice**, and it *
 ## What it does
 | Piece | Detail |
 |---|---|
-| Live sandbox (`/demo`) | 1-click side-by-side Student + Teacher split-screen demo (demo mode only; strictly blocked with `403` when `MERIBAARI_ASR=whisper`). |
+| Live sandbox (`/demo`) | 1-click side-by-side Student + Teacher split-screen sandbox for synthetic demo walkthroughs only (both `GET /demo` and `POST /api/demo/bootstrap` return `403` when `MERIBAARI_ASR=whisper`). Never use demo mode for real student data. |
 | Student app (`/`) | Sign in with a personal code. Record enrolment sentences. In class: hear the question, **Hold my turn** (two-way live SSE), speak, tap the candidate you meant, answer is read aloud. Large 88px buttons, keyboard and screen-reader friendly. |
 | Teacher dashboard (`/teacher`) | PIN sign-in. Live "X has something to say" alert, hold controls, confirmed answers, student management, lesson creation, one-click validation-gated personal-model build, CSV export, **delete all of a student's data** (disk + DB + RAM). |
 | Personal model | `openai/whisper-base.en` plus a small per-student LoRA adapter (`r=8, alpha=16`) trained with early stopping & validation-loss gating (`app/trainer.py`), hot-swapped via bounded LRU cache (`app/asr.py`). |
@@ -17,8 +17,7 @@ lesson has moved on. MeriBaari addresses both: it **learns her voice**, and it *
 | GenAI lessons | A language model (Anthropic API, optional) writes practice sentences and questions from a chapter; rule-based fallback works offline. It never sees student audio or answers. |
 | Evaluation | `training/` scripts compare general vs personalised Whisper on held-out TORGO sentences (word error rate, data-size curve). |
 
-**Student words only.** The only way an answer is stored is the student tapping a candidate (`POST /api/confirm`).
-Nothing is completed, corrected or improved by AI.
+**Student words only (enforced server-side).** `POST /api/transcribe` issues a one-time `recognition_id`, and `POST /api/confirm` verifies that the submitted text matches a server-generated candidate for that recording (and derives `personalised` and `attempts` server-side). Nothing is completed, corrected or improved by AI.
 
 ## Run it (demo mode, no GPU)
     pip install -r requirements.txt        # also needs ffmpeg
@@ -34,8 +33,8 @@ Then: student records ~40 sentences -> teacher clicks **Build model** -> the stu
 Microphone access needs **https** (or localhost). See `docs/DEPLOYMENT.md`.
 
 ## Tests
-    pip install -r requirements-dev.txt && python -m pytest -q      # 44 tests
-Includes 37 web-app/API/security/audio/Whisper-guard/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
+    pip install -r requirements-dev.txt && python -m pytest -q      # 46 tests
+Includes 39 web-app/API/security/audio/Whisper-guard/cancellation/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
 
 ## Verified TORGO Benchmark Results
 Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, 2,880 valid head-mic utterances, 172 min of audio) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari_FM_EarlyStopping.ipynb`, and `results/`.
@@ -50,8 +49,8 @@ Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`
 | 50 | 8 | 50.87% | 33.84% | 7 / 8 | 6 / 8 |
 | **75 (common balanced size)** | **8** | **48.66%** | **32.39%** | **6 / 8** | **7 / 8** |
 
-- **Relative reduction at `n = 75`:** **−49.93% WER** and **−48.90% CER**; **44 / 52** total runs improved WER.
-- **At each speaker's largest tested subset (`75–400` utterances):** **8 / 8 speakers improved WER** (macro WER **45.04%**), including `M01` (`271.43% → 64.29%` at `n=150`), `M05` (`109.23% → 33.85%` at `n=200`), and `F01` (`94.74% → 47.37%` at `n=50`).
+- **Relative reduction at `n = 75`:** **−49.93% macro WER** (`97.19% → 48.66%`) and **−48.90% macro CER** (`63.39% → 32.39%`); **median WER** dropped **`92.15% → 51.30%`**; excluding outlier `M01`, 7-speaker macro WER still dropped **`72.29% → 45.62%`** (**−36.90% relative**). Across all 52 adapters, **44 / 52** improved WER.
+- **At each speaker's largest tested subset (`75–400` utterances):** **8 / 8 speakers improved WER** (macro WER **45.04%**), including `M01` (`271.43% → 67.14%` at `n=200`; best `64.29%` at `n=150`), `M05` (`109.23% → 33.85%` at `n=200`), and `F01` (`94.74% → 47.37%` at `n=75`).
 - **Honest failure cases:** Strong baseline speaker `M03` (`8.53%` general WER) degraded sharply at `n=10` (`89.92%`), `F03` needed ≥100 clips to beat baseline, and `F04` exhibited CER spikes at `n=100/150` despite lower WER — reinforcing why MeriBaari uses **Her Words Only (`POST /api/confirm`)** and retains a general-model fallback.
 
 ## Deploy (HTTPS required for microphones)
