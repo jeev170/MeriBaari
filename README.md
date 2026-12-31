@@ -34,8 +34,8 @@ Then: student records ~40 sentences -> teacher clicks **Build model** -> the stu
 Microphone access needs **https** (or localhost). See `docs/DEPLOYMENT.md`.
 
 ## Tests
-    pip install -r requirements-dev.txt && python -m pytest -q      # 43 tests
-Includes 36 web-app/API/security/audio/Whisper-guard/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
+    pip install -r requirements-dev.txt && python -m pytest -q      # 44 tests
+Includes 37 web-app/API/security/audio/Whisper-guard/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
 
 ## Verified TORGO Benchmark Results
 Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, 2,880 valid head-mic utterances, 172 min of audio) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari_FM_EarlyStopping.ipynb`, and `results/`.

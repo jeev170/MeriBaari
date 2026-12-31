@@ -203,3 +203,15 @@ def test_custom_lesson_keeps_builtin_and_preserves_questions(teacher, student_cl
     assert len(lessons) == 2
     assert lessons[0]["id"] == les["id"] and lessons[0]["questions"] == qs and lessons[0]["is_sample"] is False
     assert lessons[-1]["id"] == "builtin" and lessons[-1]["is_sample"] is True
+
+
+def test_security_headers_and_csv_formula_guard(teacher, student_client):
+    c, s = student_client
+    h = teacher.get("/api/health")
+    assert h.headers.get("x-content-type-options") == "nosniff"
+    assert h.headers.get("x-frame-options") == "SAMEORIGIN"
+    assert h.headers.get("referrer-policy") == "no-referrer"
+
+    assert c.post("/api/confirm", json={"question": "+Q", "text": "=CMD|'/C calc'!A0", "attempts": 1, "seconds": 1.0}).status_code == 200
+    csv_text = teacher.get(f"/api/students/{s['id']}/export").text
+    assert "'+Q" in csv_text and "'=CMD|'/C calc'!A0" in csv_text

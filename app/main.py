@@ -46,6 +46,15 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
     trainer = Trainer(cfg.data_dir, cfg.whisper_model, cfg.whisper_language, engine)
 
     app = FastAPI(title="MeriBaari", version="1.0.0")
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        return resp
+
     subscribers: set[asyncio.Queue] = set()
     student_subscribers: dict[str, set[asyncio.Queue]] = {}
 
@@ -187,11 +196,16 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
         s = db.one("SELECT * FROM students WHERE id=?", (sid,))
         if not s:
             raise HTTPException(404, "Student not found.")
+        def safe_csv_cell(val) -> str:
+            sval = str(val)
+            return ("'" + sval) if sval and sval[0] in ("=", "+", "-", "@", "\t", "\r") else sval
+
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["time", "question", "confirmed_answer", "attempts", "seconds", "personalised_model"])
         for a in db.all("SELECT * FROM answers WHERE student_id=? ORDER BY created", (sid,)):
-            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(a["created"])), a["question"], a["text"],
+            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(a["created"])),
+                        safe_csv_cell(a["question"]), safe_csv_cell(a["text"]),
                         a["attempts"], a["seconds"], bool(a["personalised"])])
         safe = re.sub(r"[^A-Za-z0-9_-]+", "_", s["name"]).strip("_") or "student"
         utf8_name = quote(f"{s['name']}_answers.csv", safe="")

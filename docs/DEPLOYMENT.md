@@ -1,6 +1,6 @@
 # Deployment
 
-1. **Pick a host.** Demo mode runs on any small VM. Real recognition needs a GPU (a T4 is enough for whisper-small).
+1. **Pick a host.** Demo mode runs on any small VM. Real recognition needs a GPU (a 6 GB GPU or T4 is enough for `openai/whisper-base.en`).
 2. **Configure.** `cp .env.example .env`; set `MERIBAARI_TEACHER_PIN`, `MERIBAARI_COOKIE_SECURE=1`, and `MERIBAARI_ASR=whisper` for real use.
 3. **Run.** `docker compose up -d --build` (use `--build-arg ML=1` for the ML image; GPU containers need the NVIDIA container toolkit),
    or `uvicorn app.main:app --host 0.0.0.0 --port 8000` behind a reverse proxy.
