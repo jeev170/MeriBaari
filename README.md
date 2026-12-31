@@ -9,7 +9,7 @@ lesson has moved on. MeriBaari addresses both: it **learns her voice**, and it *
 ## What it does
 | Piece | Detail |
 |---|---|
-| Live sandbox (`/demo`) | 1-click side-by-side Student + Teacher split-screen sandbox for synthetic demo walkthroughs only (both `GET /demo` and `POST /api/demo/bootstrap` return `403` when `MERIBAARI_ASR=whisper`). Never use demo mode for real student data. |
+| Live sandbox (`/demo`) | 1-click side-by-side Student + Teacher sandbox with scoped demo-only permissions (cannot read, export, train, or delete real student records; both `GET /demo` and `POST /api/demo/bootstrap` return `403` when `MERIBAARI_ASR=whisper`). |
 | Student app (`/`) | Sign in with a personal code. Record enrolment sentences. In class: hear the question, **Hold my turn** (two-way live SSE), speak, tap the candidate you meant, answer is read aloud. Large 88px buttons, keyboard and screen-reader friendly. |
 | Teacher dashboard (`/teacher`) | PIN sign-in. Live "X has something to say" alert, hold controls, confirmed answers, student management, lesson creation, one-click validation-gated personal-model build, CSV export, **delete all of a student's data** (disk + DB + RAM). |
 | Personal model | `openai/whisper-base.en` plus a small per-student LoRA adapter (`r=8, alpha=16`) trained with early stopping & validation-loss gating (`app/trainer.py`), hot-swapped via bounded LRU cache (`app/asr.py`). |
@@ -33,8 +33,8 @@ Then: student records ~40 sentences -> teacher clicks **Build model** -> the stu
 Microphone access needs **https** (or localhost). See `docs/DEPLOYMENT.md`.
 
 ## Tests
-    pip install -r requirements-dev.txt && python -m pytest -q      # 46 tests
-Includes 39 web-app/API/security/audio/Whisper-guard/cancellation/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
+    pip install -r requirements-dev.txt && python -m pytest -q      # 50 tests
+Includes 43 web-app/API/security/audio/Whisper-guard/isolation/cancellation/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
 
 ## Verified TORGO Benchmark Results
 Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, 2,880 valid head-mic utterances, 172 min of audio) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari_FM_EarlyStopping.ipynb`, and `results/`.

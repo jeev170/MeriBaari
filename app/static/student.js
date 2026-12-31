@@ -345,6 +345,7 @@ $("speakBtn").onclick = async () => {
       S.attempts++;
       $("status").textContent = "Listening to what you said...";
       const fd = new FormData(); fd.append("file", blob, "a.webm"); fd.append("hint", curQ()?.expected || ""); fd.append("compare", "true");
+      if (curQ()?.text) fd.append("question", curQ().text);
       const r = await api("/api/transcribe", { method: "POST", body: fd });
       S.lastPersonal = r.personalised;
       $("classTimer").textContent = "0:00";

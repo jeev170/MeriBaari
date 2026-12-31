@@ -101,7 +101,7 @@ shotMeta.forEach((m) => {
   s.addText(m.label, { x: m.x + 0.1, y: 4.2, w: 3.65, h: 0.5, fontFace: BF, fontSize: 12.5, bold: true, color: NAVY, align: "center", valign: "middle", margin: 0, isTextBox: true });
 });
 s.addShape(pres.ShapeType.roundRect, { x: 0.65, y: 5.1, w: 12.03, h: 1.65, fill: { color: WHITE }, line: { color: BORDER, width: 1 }, rectRadius: 0.12 });
-s.addText("Human-Centered Accessibility Verified in Chromium (375px Mobile, 200% Zoom, Keyboard-Only):\n• 88px primary student touch targets, 4px high-contrast focus rings, aria-live announcements, and 1-click High-Contrast Dark Mode.\n• Accessible in-app Pass & Delete modals (zero browser alert/confirm popups), quick-speak AAC phrase tiles, and 46 passing automated tests.", {
+s.addText("Human-Centered Accessibility Verified in Chromium (375px Mobile, 200% Zoom, Keyboard-Only):\n• 88px primary student touch targets, 4px high-contrast focus rings, aria-live announcements, and 1-click High-Contrast Dark Mode.\n• Accessible in-app Pass & Delete modals (zero browser alert/confirm popups), quick-speak AAC phrase tiles, and 50 passing automated tests.", {
   x: 0.9, y: 5.22, w: 11.5, h: 1.4, fontFace: BF, fontSize: 14, color: INK, margin: 0, valign: "middle", isTextBox: true
 });
 
@@ -116,7 +116,7 @@ box(0.65, 1.65, 3.0, 1.45, "Student Studio (/)", "Vanilla JS/CSS, Web Audio API,
 box(0.65, 4.05, 3.0, 1.45, "Teacher Portal (/teacher)", "Live turn alerts, KPIs, consent,\nCSV export, one-click Delete All", NAVY);
 box(4.45, 2.7, 3.3, 1.95, "FastAPI + SQLite + ffmpeg", "/transcribe  /hold  /confirm\nTwo-way SSE  |  HMAC Cookies\nRate limiting & 16 kHz WAV", TEAL);
 box(8.55, 1.65, 4.1, 1.45, "Whisper + Per-Student LoRA", "PyTorch + Transformers + PEFT\n1 shared base + LRU adapter cache", "1E3A8A");
-box(8.55, 4.05, 4.1, 1.45, "Docker & CI Pipeline", "Dockerfile + Render Blueprint\nGitHub Actions (46 pytest tests)", "92400E");
+box(8.55, 4.05, 4.1, 1.45, "Docker & CI Pipeline", "Dockerfile + Render Blueprint\nGitHub Actions (50 pytest tests)", "92400E");
 [[3.65, 2.38, 4.45, 3.25, false], [3.65, 4.78, 4.45, 4.15, true], [7.75, 3.25, 8.55, 2.38, true], [7.75, 4.15, 8.55, 4.78, false]].forEach(a =>
   s.addShape(pres.ShapeType.line, { x: Math.min(a[0], a[2]), y: Math.min(a[1], a[3]), w: Math.abs(a[2] - a[0]), h: Math.abs(a[3] - a[1]), flipV: a[4], line: { color: MUTE, width: 2 } })
 );
@@ -198,7 +198,7 @@ s.addText([
 s = dark();
 s.addText("When a student has something to say,\nthe classroom should wait, listen and understand.", { x: 0.8, y: 1.95, w: 11.7, h: 2.2, fontFace: HF, fontSize: 38, bold: true, color: WHITE, margin: 0, isTextBox: true });
 s.addText("MeriBaari", { x: 0.8, y: 4.55, w: 11.7, h: 0.8, fontFace: HF, fontSize: 32, bold: true, color: AMBER, margin: 0, isTextBox: true });
-s.addText("46 Passing Tests  |  8-Speaker TORGO Benchmark (-49.9% Rel. WER)  |  1-Click Live /demo  |  Docker & Render Ready", { x: 0.8, y: 5.55, w: 11.7, h: 0.5, fontFace: BF, fontSize: 15.5, color: "CBD5E1", margin: 0, isTextBox: true });
+s.addText("50 Passing Tests  |  8-Speaker TORGO Benchmark (-49.9% Rel. WER)  |  1-Click Live /demo  |  Docker & Render Ready", { x: 0.8, y: 5.55, w: 11.7, h: 0.5, fontFace: BF, fontSize: 15.5, color: "CBD5E1", margin: 0, isTextBox: true });
 s.addText("GHCI 27 Hackathon — Problem Statement 2: Accessible Learning", { x: 0.8, y: 6.2, w: 11.7, h: 0.4, fontFace: BF, fontSize: 13.5, color: "94A3B8", margin: 0, isTextBox: true });
 
 pres.writeFile({ fileName: path.join(__dirname, "MeriBaari_Deck.pptx") }).then(() => console.log("Written 13-slide MeriBaari_Deck.pptx"));

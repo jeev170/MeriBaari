@@ -184,13 +184,16 @@ def test_whisper_decode_skips_language_for_english_only_model():
 
 
 def test_prepare_torgo_clean_transcript_filters_xxx():
-    """TORGO bare 'xxx' unintelligible placeholders must be rejected by clean_transcript()."""
+    """Historical v1 keeps 'xxx' for exact benchmark reproduction; v2 (exclude_xxx=True) filters them."""
     from training.prepare_torgo import clean_transcript
 
+    # Historical v1 protocol
+    assert clean_transcript("xxx", exclude_xxx=False) == "xxx"
+    # Cleaned v2 protocol
     for bad in ("xxx", "XXX", "  xxx  ", "[sigh] xxx", "[click]", "", "   "):
-        assert clean_transcript(bad) is None
-    assert clean_transcript("The box contained three sweaters.") == "The box contained three sweaters."
-    assert clean_transcript("[read] explore") == "explore"
+        assert clean_transcript(bad, exclude_xxx=True) is None
+    assert clean_transcript("The box contained three sweaters.", exclude_xxx=True) == "The box contained three sweaters."
+    assert clean_transcript("[read] explore", exclude_xxx=True) == "explore"
 
 
 def test_trainer_prompt_grouped_split_zero_leakage():
@@ -241,7 +244,27 @@ def test_trainer_cancel_and_cleanup_stops_active_job_and_wipes_tmp(tmp_path):
     tr.jobs[sid] = job
     t.start()
 
-    tr.cancel_and_cleanup(sid, timeout=2.0)
+    assert tr.cancel_and_cleanup(sid, timeout=2.0) is True
     assert job.cancelled.is_set() and stopped.is_set()
     assert sid not in tr.jobs
     assert not adir.exists() and not tdir.exists()
+
+
+def test_trainer_cancel_returns_false_if_thread_does_not_stop(tmp_path):
+    """cancel_and_cleanup must return False if a stuck thread refuses to stop within timeout."""
+    import threading
+    from app.asr import DemoASR
+    from app.trainer import Trainer, TrainJob
+
+    tr = Trainer(tmp_path, "openai/whisper-base.en", "en", DemoASR())
+    release = threading.Event()
+    job = TrainJob("stuck", state="running", n_recordings=10)
+    t = threading.Thread(target=lambda: release.wait(timeout=2.0), daemon=True)
+    job.thread = t
+    tr.jobs["stuck"] = job
+    t.start()
+    try:
+        assert tr.cancel_and_cleanup("stuck", timeout=0.05) is False
+    finally:
+        release.set()
+        t.join(timeout=1.0)

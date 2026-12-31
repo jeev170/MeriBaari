@@ -26,7 +26,7 @@ from .asr import adapter_dir, has_adapter, make_asr
 from .config import Settings
 from .db import Database
 from .security import RateLimiter, Signer
-from .trainer import Trainer
+from .trainer import Trainer, _norm_prompt
 
 STATIC = Path(__file__).parent / "static"
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # no 0/O/1/I confusion
@@ -77,10 +77,25 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
             if not db.one("SELECT 1 FROM students WHERE code=?", (c,)):
                 return c
 
+    DEMO_GUARDIAN_SUFFIX = "(Demo Consent)"
+    RECOGNITION_TTL_SECS = 300.0
+
     def teacher(request: Request) -> str:
-        if not signer.verify(request.cookies.get("mb_teacher"), "teacher"):
+        role = signer.verify(request.cookies.get("mb_teacher"), "teacher")
+        if role not in ("t", "demo"):
             raise HTTPException(401, "Teacher sign-in required.")
-        return "teacher"
+        return role
+
+    def is_demo_student(row: dict | None) -> bool:
+        return bool(row and str(row.get("guardian_name") or "").endswith(DEMO_GUARDIAN_SUFFIX))
+
+    def require_student_access(sid: str, role: str) -> dict:
+        s = db.one("SELECT * FROM students WHERE id=?", (sid,))
+        if not s:
+            raise HTTPException(404, "Student not found.")
+        if role == "demo" and not is_demo_student(s):
+            raise HTTPException(403, "Demo sessions cannot access real student records.")
+        return s
 
     def student(request: Request) -> dict:
         sid = signer.verify(request.cookies.get("mb_student"), "student")
@@ -139,20 +154,25 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
         guardian_name: str = Field(min_length=1, max_length=80)
         consent: bool
 
-    @app.post("/api/students", dependencies=[Depends(teacher)])
-    def create_student(req: NewStudent):
+    @app.post("/api/students")
+    def create_student(req: NewStudent, role: str = Depends(teacher)):
         if not req.consent:
             raise HTTPException(400, "Consent from the student or guardian is required before recording voice.")
         sid, code, now = uuid.uuid4().hex[:10], new_code(), db.now()
+        guardian = req.guardian_name.strip()
+        if role == "demo" and not guardian.endswith(DEMO_GUARDIAN_SUFFIX):
+            guardian = f"{guardian} {DEMO_GUARDIAN_SUFFIX}"
         db.run("INSERT INTO students VALUES(?,?,?,?,?,?)",
-               (sid, req.name.strip(), code, req.guardian_name.strip(), now, now))
+               (sid, req.name.strip(), code, guardian, now, now))
         return {"id": sid, "name": req.name.strip(), "code": code}
 
-    @app.get("/api/students", dependencies=[Depends(teacher)])
-    def list_students():
+    @app.get("/api/students")
+    def list_students(role: str = Depends(teacher)):
         rows = db.all("SELECT * FROM students ORDER BY created")
         out = []
         for s in rows:
+            if role == "demo" and not is_demo_student(s):
+                continue
             p = pub_student(s)
             a = db.one("SELECT COUNT(*) n, AVG(attempts) at, AVG(seconds) sec FROM answers WHERE student_id=?", (s["id"],))
             out.append({**p, "code": s["code"], "guardian_name": s["guardian_name"], "consent_at": s["consent_at"],
@@ -160,14 +180,14 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
                         "avg_seconds": round(a["sec"], 1) if a["sec"] else None})
         return out
 
-    @app.delete("/api/students/{sid}", dependencies=[Depends(teacher)])
-    async def delete_student(sid: str):
+    @app.delete("/api/students/{sid}")
+    async def delete_student(sid: str, role: str = Depends(teacher)):
         """Delete everything held about a student: recordings, answers, personal model."""
-        if not db.one("SELECT 1 FROM students WHERE id=?", (sid,)):
-            raise HTTPException(404, "Student not found.")
+        require_student_access(sid, role)
         open_holds = [hold_row(h) for h in db.all("SELECT * FROM holds WHERE student_id=? AND status!='done'", (sid,))]
-        # Cancel any active training thread first and clean up adapter + temporary checkpoints.
-        trainer.cancel_and_cleanup(sid)
+        # Cancel any active training thread first and verify termination before erasing files.
+        if not trainer.cancel_and_cleanup(sid):
+            raise HTTPException(409, "Training is still stopping; please retry deletion in a moment.")
         engine.evict_adapter(sid)
         for rid, rec in list(pending_recognitions.items()):
             if rec.get("student_id") == sid:
@@ -194,21 +214,21 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
         await publish_student(sid, "session_ended", {"id": sid})
         return {"deleted": True}
 
-    @app.post("/api/students/{sid}/train", dependencies=[Depends(teacher)])
-    def train_student(sid: str):
-        if not db.one("SELECT 1 FROM students WHERE id=?", (sid,)):
-            raise HTTPException(404, "Student not found.")
+    @app.post("/api/students/{sid}/train")
+    def train_student(sid: str, role: str = Depends(teacher)):
+        require_student_access(sid, role)
         recs = db.all("SELECT * FROM recordings WHERE student_id=?", (sid,))
         if len(recs) < 10:
             raise HTTPException(400, "At least 10 recordings are needed to build a personal model.")
+        distinct_prompts = {_norm_prompt(r["prompt"]) for r in recs if _norm_prompt(r["prompt"])}
+        if len(distinct_prompts) < 4:
+            raise HTTPException(400, "At least 4 distinct sentences are needed so the model can be validated before deployment.")
         job = trainer.start(sid, recs)
         return {"state": job.state, "message": job.message}
 
-    @app.get("/api/students/{sid}/export", dependencies=[Depends(teacher)])
-    def export_student(sid: str):
-        s = db.one("SELECT * FROM students WHERE id=?", (sid,))
-        if not s:
-            raise HTTPException(404, "Student not found.")
+    @app.get("/api/students/{sid}/export")
+    def export_student(sid: str, role: str = Depends(teacher)):
+        s = require_student_access(sid, role)
         def safe_csv_cell(val) -> str:
             sval = str(val)
             return ("'" + sval) if sval and sval[0] in ("=", "+", "-", "@", "\t", "\r") else sval
@@ -263,31 +283,42 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
         return {"deleted": True}
 
     # ---------- teacher: live class ----------
-    @app.get("/api/holds", dependencies=[Depends(teacher)])
-    def list_holds():
-        return [hold_row(h) for h in db.all("SELECT * FROM holds WHERE status!='done' ORDER BY created")]
+    @app.get("/api/holds")
+    def list_holds(role: str = Depends(teacher)):
+        out = []
+        for h in db.all("SELECT * FROM holds WHERE status!='done' ORDER BY created"):
+            if role == "demo":
+                s = db.one("SELECT * FROM students WHERE id=?", (h["student_id"],))
+                if not is_demo_student(s):
+                    continue
+            out.append(hold_row(h))
+        return out
 
     class HoldStatus(BaseModel):
         status: str
 
-    @app.post("/api/holds/{hid}/status", dependencies=[Depends(teacher)])
-    async def set_hold(hid: str, req: HoldStatus):
+    @app.post("/api/holds/{hid}/status")
+    async def set_hold(hid: str, req: HoldStatus, role: str = Depends(teacher)):
         if req.status not in ("waiting", "holding", "done"):
             raise HTTPException(400, "Unknown status.")
+        h0 = db.one("SELECT * FROM holds WHERE id=?", (hid,))
+        if not h0:
+            raise HTTPException(404, "Not found.")
+        require_student_access(h0["student_id"], role)
         db.run("UPDATE holds SET status=?, updated=? WHERE id=?", (req.status, db.now(), hid))
         h = db.one("SELECT * FROM holds WHERE id=?", (hid,))
-        if not h:
-            raise HTTPException(404, "Not found.")
         hr = hold_row(h)
         await publish("hold", hr)
         await publish_student(h["student_id"], "hold", hr)
         return hr
 
-    @app.get("/api/answers", dependencies=[Depends(teacher)])
-    def recent_answers(limit: int = 30):
+    @app.get("/api/answers")
+    def recent_answers(limit: int = 30, role: str = Depends(teacher)):
         out = []
         for a in db.all("SELECT * FROM answers ORDER BY created DESC LIMIT ?", (min(limit, 200),)):
-            s = db.one("SELECT name FROM students WHERE id=?", (a["student_id"],))
+            s = db.one("SELECT * FROM students WHERE id=?", (a["student_id"],))
+            if role == "demo" and not is_demo_student(s):
+                continue
             out.append({**a, "student": s["name"] if s else "Student"})
         return out
 
@@ -374,7 +405,7 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
 
     @app.post("/api/transcribe")
     async def transcribe(file: UploadFile = File(...), hint: str = Form(""), compare: bool = Form(False),
-                         s: dict = Depends(student)):
+                         question: str | None = Form(None), s: dict = Depends(student)):
         wav = await read_audio(file)
         try:
             audio.check_quality(wav)
@@ -387,13 +418,22 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
             general = await asyncio.to_thread(engine.transcribe, wav, s["id"], adir, hint, False) if (compare and personal) else None
         except Exception as e:
             raise HTTPException(500, f"Recognition failed: {e}")
+        now = time.time()
+        for k, v in list(pending_recognitions.items()):
+            if now - v.get("created", 0) > RECOGNITION_TTL_SECS:
+                pending_recognitions.pop(k, None)
         rec_id = uuid.uuid4().hex[:12]
-        student_attempts[s["id"]] = student_attempts.get(s["id"], 0) + 1
+        q_norm = (question or "").strip() or None
+        prev_q, prev_n = student_attempts.get(s["id"], (None, 0))
+        att = (prev_n + 1) if prev_q == q_norm else 1
+        student_attempts[s["id"]] = (q_norm, att)
         pending_recognitions[rec_id] = {
             "student_id": s["id"],
+            "question": q_norm,
             "candidates": {c["text"].strip() for c in cands if c.get("text")},
             "personalised": bool(personal),
-            "attempts": student_attempts[s["id"]],
+            "attempts": att,
+            "created": now,
         }
         while len(pending_recognitions) > 512:
             pending_recognitions.pop(next(iter(pending_recognitions)))
@@ -453,39 +493,46 @@ def create_app(settings: Settings | None = None, asr=None) -> FastAPI:
     async def confirm(req: Confirm, s: dict = Depends(student)):
         """The only path by which an answer is stored: a server-verified candidate the student chose."""
         rec = pending_recognitions.get(req.recognition_id)
-        if not rec or rec["student_id"] != s["id"]:
+        if not rec or rec["student_id"] != s["id"] or (time.time() - rec.get("created", 0) > RECOGNITION_TTL_SECS):
+            pending_recognitions.pop(req.recognition_id, None)
             raise HTTPException(400, "Recognition session expired or invalid. Please speak again.")
+        req_q = (req.question or "").strip() or None
+        if rec.get("question") is not None and req_q != rec["question"]:
+            raise HTTPException(400, "This recording belongs to a different question. Please speak again.")
         chosen = req.text.strip()
         if chosen not in rec["candidates"]:
             raise HTTPException(400, "Only a candidate produced from your recording can be confirmed.")
-        pending_recognitions.pop(req.recognition_id, None)
+        for k, v in list(pending_recognitions.items()):
+            if v.get("student_id") == s["id"]:
+                pending_recognitions.pop(k, None)
         attempts = rec["attempts"]
         personalised = rec["personalised"]
         student_attempts.pop(s["id"], None)
         aid, now = uuid.uuid4().hex[:10], db.now()
         db.run("INSERT INTO answers VALUES(?,?,?,?,?,?,?,?)",
-               (aid, s["id"], req.question, chosen, attempts, req.seconds, int(personalised), now))
+               (aid, s["id"], req_q, chosen, attempts, req.seconds, int(personalised), now))
         for h in db.all("SELECT id FROM holds WHERE student_id=? AND status!='done'", (s["id"],)):
             db.run("UPDATE holds SET status='done', updated=? WHERE id=?", (now, h["id"]))
             hr = hold_row(db.one("SELECT * FROM holds WHERE id=?", (h["id"],)))
             await publish("hold", hr)
             await publish_student(s["id"], "hold", hr)
-        await publish("answer", {"id": aid, "student": s["name"], "question": req.question, "text": chosen,
+        await publish("answer", {"id": aid, "student": s["name"], "question": req_q, "text": chosen,
                                  "attempts": attempts, "seconds": req.seconds, "created": now})
         return {"id": aid}
 
     @app.post("/api/demo/bootstrap")
     def demo_bootstrap():
-        """One-click demo session for judges (demo mode only; disabled in real Whisper mode)."""
+        """One-click isolated demo session for judges (demo mode only; disabled in real Whisper mode)."""
         if not engine.is_demo:
             raise HTTPException(403, "Interactive demo sandbox is only available in demo mode.")
-        s = db.one("SELECT * FROM students WHERE name=?", ("Asha",))
+        s = db.one("SELECT * FROM students WHERE name=? AND guardian_name LIKE ?", ("Asha", f"%{DEMO_GUARDIAN_SUFFIX}"))
         if not s:
             sid, code, now = uuid.uuid4().hex[:10], new_code(), db.now()
-            db.run("INSERT INTO students VALUES(?,?,?,?,?,?)", (sid, "Asha", code, "Kavita (Demo Consent)", now, now))
+            db.run("INSERT INTO students VALUES(?,?,?,?,?,?)", (sid, "Asha", code, f"Kavita {DEMO_GUARDIAN_SUFFIX}", now, now))
             s = db.one("SELECT * FROM students WHERE id=?", (sid,))
         resp = JSONResponse({"ok": True, "student": pub_student(s), "code": s["code"]})
-        set_cookie(resp, "mb_teacher", signer.sign("teacher", "t"))
+        # Scoped 'demo' teacher cookie: cannot view, export, train, or delete real student records.
+        set_cookie(resp, "mb_teacher", signer.sign("teacher", "demo"))
         set_cookie(resp, "mb_student", signer.sign("student", s["id"]))
         return resp
 

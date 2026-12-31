@@ -238,3 +238,46 @@ def test_security_headers_and_csv_formula_guard(teacher, student_client):
     assert _speak_and_confirm(c, "=CMD|'/C calc'!A0", question="+Q").status_code == 200
     csv_text = teacher.get(f"/api/students/{s['id']}/export").text
     assert "'+Q" in csv_text and "'=CMD|'/C calc'!A0" in csv_text
+
+
+def test_demo_session_is_isolated_from_real_students(teacher, cfg):
+    """A demo-bootstrapped teacher session must never view, export, train, or delete real students."""
+    real_s = teacher.post("/api/students", json={"name": "RealLearner", "guardian_name": "Parent", "consent": True}).json()
+    from fastapi.testclient import TestClient
+    demo_c = TestClient(teacher.app)
+    assert demo_c.post("/api/demo/bootstrap").status_code == 200
+    names = [x["name"] for x in demo_c.get("/api/students").json()]
+    assert "RealLearner" not in names and "Asha" in names
+    assert demo_c.get(f"/api/students/{real_s['id']}/export").status_code == 403
+    assert demo_c.post(f"/api/students/{real_s['id']}/train").status_code == 403
+    assert demo_c.delete(f"/api/students/{real_s['id']}").status_code == 403
+    # Real teacher still owns RealLearner untouched
+    assert any(x["id"] == real_s["id"] for x in teacher.get("/api/students").json())
+
+
+def test_train_rejects_fewer_than_4_distinct_prompts(student_client, teacher):
+    """Recording the same sentence 10 times must not bypass validation-gated training."""
+    c, s = student_client
+    for _ in range(10):
+        assert c.post("/api/enrol/record", data={"prompt": "Same sentence repeated."}, files=wavfile()).status_code == 200
+    r = teacher.post(f"/api/students/{s['id']}/train")
+    assert r.status_code == 400 and "distinct sentences" in r.json()["detail"]
+
+
+def test_recognition_question_binding_and_invalidation(student_client):
+    """Recognitions are bound to their question, and confirming one invalidates older pending attempts."""
+    c, _ = student_client
+    r1 = c.post("/api/transcribe", data={"hint": "Answer one", "question": "Q1"}, files=wavfile()).json()
+    r2 = c.post("/api/transcribe", data={"hint": "Answer two", "question": "Q1"}, files=wavfile()).json()
+    # Wrong question rejected
+    assert c.post("/api/confirm", json={
+        "recognition_id": r2["recognition_id"], "text": r2["candidates"][0]["text"], "question": "Q2"
+    }).status_code == 400
+    # Correct question succeeds
+    assert c.post("/api/confirm", json={
+        "recognition_id": r2["recognition_id"], "text": r2["candidates"][0]["text"], "question": "Q1"
+    }).status_code == 200
+    # Older r1 is now invalidated too
+    assert c.post("/api/confirm", json={
+        "recognition_id": r1["recognition_id"], "text": r1["candidates"][0]["text"], "question": "Q1"
+    }).status_code == 400

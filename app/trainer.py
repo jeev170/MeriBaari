@@ -78,21 +78,27 @@ class Trainer:
         t.start()
         return job
 
-    def cancel_and_cleanup(self, student_id: str, timeout: float = 5.0) -> None:
-        """Cancel any active training job for this student and remove adapter + temp checkpoints."""
+    def cancel_and_cleanup(self, student_id: str, timeout: float = 5.0) -> bool:
+        """Cancel any active training job for this student and remove adapter + temp checkpoints.
+        Returns True only if any active training thread has actually stopped and files are removed.
+        """
         with self._lock:
-            job = self.jobs.pop(student_id, None)
+            job = self.jobs.get(student_id)
             if job is not None:
                 job.cancelled.set()
                 job.state, job.message = "cancelled", "Cancelled because student data was deleted."
         if job is not None and job.thread is not None and job.thread.is_alive():
             job.thread.join(timeout=timeout)
+            if job.thread.is_alive():
+                return False
         with self._lock:
+            self.jobs.pop(student_id, None)
             out = adapter_dir(self.data_dir, student_id)
             tmp = out.with_name(out.name + ".tmp")
             for p in (out, tmp):
                 if p.exists():
                     shutil.rmtree(p, ignore_errors=False)
+        return True
 
     def _run(self, job: TrainJob, recordings: list[dict]) -> None:
         try:
@@ -141,6 +147,10 @@ class Trainer:
 
             job.message = "Training the personal model (prompt-grouped, validation-gated)"
             train_items, val_items = prompt_grouped_split(items, val_ratio=0.15, seed=42)
+            if not val_items:
+                job.state = "failed"
+                job.message = "Training aborted: at least 2 distinct sentences are required for validation."
+                return
 
             model = WhisperForConditionalGeneration.from_pretrained(self.model_id)
             if getattr(model.generation_config, "is_multilingual", is_multilingual):

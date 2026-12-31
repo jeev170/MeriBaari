@@ -5,7 +5,7 @@ from pathlib import Path
 from collections import Counter
 
 
-def clean_transcript(text):
+def clean_transcript(text, exclude_xxx=False):
     text = text.strip()
 
     # Remove bracketed instructions and annotations
@@ -14,14 +14,18 @@ def clean_transcript(text):
     # Remove unnecessary whitespace
     text = re.sub(r"\s+", " ", text).strip()
 
-    # Reject empty, non-lexical, or TORGO unintelligible placeholder ('xxx') transcripts
-    if not text or not re.search(r"[A-Za-z]", text) or re.fullmatch(r"x+", text, flags=re.IGNORECASE):
+    # Reject empty or non-lexical transcripts.
+    # Historical v1 protocol (used for the published 52-run TORGO benchmark) kept bare 'xxx';
+    # pass exclude_xxx=True (--exclude-xxx) for the cleaned v2 protocol.
+    if not text or not re.search(r"[A-Za-z]", text):
+        return None
+    if exclude_xxx and re.fullmatch(r"x+", text, flags=re.IGNORECASE):
         return None
 
     return text
 
 
-def prepare_dataset(root, output, mic):
+def prepare_dataset(root, output, mic, exclude_xxx=False):
     import pandas as pd
     import soundfile as sf
 
@@ -53,7 +57,7 @@ def prepare_dataset(root, output, mic):
             errors="replace"
         )
 
-        text = clean_transcript(raw_text)
+        text = clean_transcript(raw_text, exclude_xxx=exclude_xxx)
 
         if text is None:
             skipped["invalid_transcript"] += 1
@@ -138,11 +142,17 @@ if __name__ == "__main__":
         default="wav_headMic",
         choices=["wav_headMic", "wav_arrayMic"]
     )
+    parser.add_argument(
+        "--exclude-xxx",
+        action="store_true",
+        help="Cleaned v2 protocol: exclude bare 'xxx' unintelligible TORGO placeholders (omit for historical v1 reproduction)."
+    )
 
     args = parser.parse_args()
 
     prepare_dataset(
         args.root,
         args.out,
-        args.mic
+        args.mic,
+        exclude_xxx=args.exclude_xxx,
     )
