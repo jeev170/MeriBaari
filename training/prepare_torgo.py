@@ -4,9 +4,6 @@ import re
 from pathlib import Path
 from collections import Counter
 
-import pandas as pd
-import soundfile as sf
-
 
 def clean_transcript(text):
     text = text.strip()
@@ -25,6 +22,8 @@ def clean_transcript(text):
 
 
 def prepare_dataset(root, output, mic):
+    import pandas as pd
+    import soundfile as sf
 
     root = Path(root).resolve()
     output = Path(output)
