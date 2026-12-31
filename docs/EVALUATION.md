@@ -1,9 +1,9 @@
 # Evaluation Results & Protocol (TORGO Dysarthric Speech)
 
 ## 1. Completed Benchmark Summary
-Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ipynb) using the modular scripts in `training/` (`prepare_torgo.py`, `prepare_splits.py`, `finetune_whisper_lora.py`, `evaluate.py`). Full metrics live in `results/aggregate_metrics.csv`, `results/metrics/*_metrics.json`, and `results/graphs/*_learning_curve.png`.
+Evaluated in [MeriBaari.ipynb](../MeriBaari.ipynb) using the modular scripts in `training/` (`prepare_torgo.py`, `prepare_splits.py`, `finetune_whisper_lora.py`, `evaluate.py`). Full metrics live in `results/aggregate_metrics.csv`, `results/metrics/*_metrics.json`, and `results/graphs/*_learning_curve.png`.
 
-- **Dataset:** TORGO head-microphone recordings across all **8 dysarthric speakers** (`F01, F03, F04, M01, M02, M03, M04, M05`), **2,880 valid utterances** (`172.16 min` audio; 118 invalid/short/missing recordings excluded; control speakers `FC*`/`MC*` excluded).
+- **Dataset:** TORGO head-microphone recordings across all **8 dysarthric speakers** (`F01, F03, F04, M01, M02, M03, M04, M05`), **2,818 cleaned valid utterances** (excluding `"xxx"` unintelligible placeholders, `.jpg`/`.png` picture prompt filenames, invalid/short/missing recordings, and control speakers `FC*`/`MC*`).
 - **Leak-free split protocol (`seed=42`):** Case/punctuation-normalised exact prompt groups assigned wholly to deterministic **80/10/10 train/validation/test** splits, verified by 7 unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). Nested prefixes (`10, 25, 50, 75, 100, 150, 200, 400`) trained from fresh base weights; fixed held-out test IDs verified via SHA-256 manifest digest.
 - **Model & training:** `openai/whisper-base.en` (72.9M params) + LoRA (`r=8, alpha=16, dropout=0.05` on `q_proj`/`v_proj`, **294,912 trainable params = 0.4046%**), AdamW (`lr=1e-4`, `wd=0.01`), batch 1 × grad accum 8, FP16 AMP + gradient checkpointing, patience=8 early stopping on validation loss, RTX 4050 laptop GPU (6 GB).
 
@@ -11,30 +11,30 @@ Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ip
 
 | Train `n` | Speakers | Macro WER (%) | Macro CER (%) | WER Improved | CER Improved |
 |---:|---:|---:|---:|---:|---:|
-| 0 (General) | 8 | 97.19% | 63.39% | — | — |
-| 10 | 8 | 69.34% | 54.81% | 6 / 8 | 6 / 8 |
-| 25 | 8 | 57.31% | 49.60% | 6 / 8 | 6 / 8 |
-| 50 | 8 | 50.87% | 33.84% | 7 / 8 | 6 / 8 |
-| **75** | **8** | **48.66%** | **32.39%** | **6 / 8** | **7 / 8** |
+| 0 (General) | 8 | 77.69% | 49.13% | — | — |
+| 10 | 8 | 54.81% | 34.71% | 7 / 8 | 7 / 8 |
+| 25 | 8 | 50.61% | 32.12% | 7 / 8 | 6 / 8 |
+| 50 | 8 | 47.82% | 30.25% | 7 / 8 | 6 / 8 |
+| **75** | **8** | **48.15%** | **29.27%** | **7 / 8** | **7 / 8** |
 
-- At common size **`n = 75`**, speaker-macro WER fell by **48.52 pp (−49.93% relative)** and CER fell by **30.99 pp (−48.90% relative)**. **Sensitivity check:** median speaker WER dropped **`92.15% → 51.30%`**, and excluding high-insertion speaker `M01` (`271.43% → 70.00%`), the remaining 7 speakers still improved from **`72.29% → 45.62%`** (**−36.90% relative**).
-- Across all **52 independently trained adapters**, WER improved in **44 runs**, tied in **2**, and worsened in **6**.
-- At each speaker's largest tested subset (`75–400` utterances), **all 8 / 8 speakers improved WER** (macro WER **45.04%**).
+- At common size **`n = 75`**, speaker-macro WER fell by **29.55 pp (−38.02% relative)** and CER fell by **19.86 pp (−40.42% relative)**. Median speaker WER dropped **`90.88% → 50.25%`**.
+- Across all **52 independently trained adapters**, WER improved in **47 runs** and worsened in **5**; CER improved in **44**, tied in **1**, and worsened in **7**.
+- At each speaker's largest tested subset (`75–400` utterances), **all 8 / 8 speakers improved WER** (macro WER **45.89%**).
 
 ## 3. Per-Speaker Results (General vs. `n = 75` & Largest Subset)
 
-| Speaker | Valid Clips | Test Clips | General WER % | `n=75` WER % | Largest `n` | Largest `n` WER % | General CER % | `n=75` CER % |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| F01 | 121 | 12 | 94.74% | 47.37% | 75 | 47.37% | 70.45% | 31.82% |
-| F03 | 563 | 56 | 55.88% | 59.80% | 400 | 49.02% | 40.09% | 39.87% |
-| F04 | 249 | 25 | 50.98% | 33.33% | 150 | 43.14% | 32.92% | 26.67% |
-| M01 | 374 | 37 | 271.43% | 70.00% | 200 | 67.14% | 174.61% | 44.58% |
-| M02 | 397 | 40 | 89.55% | 55.22% | 200 | 47.76% | 62.62% | 36.39% |
-| M03 | 410 | 41 | 8.53% | 8.53% | 200 | 7.75% | 4.05% | 4.69% |
-| M04 | 286 | 29 | 97.14% | 74.29% | 200 | 64.29% | 62.68% | 51.28% |
-| M05 | 480 | 48 | 109.23% | 40.77% | 200 | 33.85% | 59.68% | 23.84% |
+| Speaker | Test Clips | General WER % | `n=75` WER % | Largest `n` | Largest `n` WER % | General CER % | `n=75` CER % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| F01 | 12 | 100.00% | 58.33% | 75 | 58.33% | 80.00% | 38.00% |
+| F03 | 54 | 41.73% | 33.86% | 400 | 29.92% | 21.95% | 16.77% |
+| F04 | 25 | 53.33% | 44.44% | 150 | 44.44% | 29.78% | 25.78% |
+| M01 | 37 | 92.42% | 56.06% | 200 | 62.12% | 62.30% | 31.15% |
+| M02 | 41 | 89.33% | 64.00% | 200 | 56.00% | 59.94% | 42.77% |
+| M03 | 41 | 10.00% | 10.77% | 200 | 9.23% | 5.32% | 6.13% |
+| M04 | 28 | 94.34% | 75.47% | 200 | 69.81% | 63.36% | 47.71% |
+| M05 | 48 | 140.37% | 42.24% | 200 | 37.27% | 70.43% | 25.89% |
 
-*(Note: `M01` reached its lowest observed WER of `64.29%` at `n=150` and `F04` reached `31.37%` at `n=50`; per-speaker test minima are retrospective observations, not pre-selected operating points.)*
+*(Note: `M01` reached `48.48%` WER at `n=100`; per-speaker test minima are retrospective observations, not pre-selected operating points.)*
 
 ## 4. Real Held-Out Transcripts & Root-Cause Failure Analysis
 
@@ -46,14 +46,14 @@ Evaluated in [MeriBaari_FM_EarlyStopping.ipynb](../MeriBaari_FM_EarlyStopping.ip
 | `M05_Session2_0213` | *"I have had my bell rung."* | *"I have had my best ooong"* | ***"I have had my bell rung."*** | `0.33 → 0.00` |
 | `M05_Session2_0005` | *"explore"* | *"Egg Glower"* | ***"explore"*** | `2.00 → 0.00` |
 
-### Honest Failure Cases & Diagnosed Root Causes
-- **Root cause of `F04` CER spike (`results/inference/F04_100_predictions.json`):** Inspecting per-utterance predictions confirmed the `395.00%` CER spike at `n=100` was caused by **4 invalid `"xxx"` placeholder reference transcripts** (`F04_Session2_0012`, `_0025`, `_0068`, `_0161`), two of which (`_0068` and `_0025`) triggered **130-token greedy repetition loops** (`"singsingsing..."`, 509 chars; `"saysaysay..."`, 382 chars) hitting `max_new_tokens=128`. Post-hoc diagnostic on the 21 valid speech clips of the exact same `F04` (`n=100`) model drops normalised CER from **`395.00%` → `12.72%`** (beating general Whisper's `16.67%`) and WER from `43.14%` → `29.79%` (vs. general `36.17%`). *(Reproducibility note: `training/prepare_torgo.py` defaults to the exact historical v1 protocol to reproduce the historical transcript filtering used for these 52 runs. GPU training may vary across environments; pass `--exclude-xxx` for the cleaned v2 protocol. `M05_200_predictions.json` has 0 `"xxx"` clips; `F04` at `n=150` shares the exact same 4 `"xxx"` test IDs and still awaits separate per-utterance prediction logging.)* This directly motivates `no_repeat_ngram_size=3` and MeriBaari's **"Her words only" (`POST /api/confirm`)** tap-to-confirm UI.
-- **Small-data regression (`M03`, `F03`):** Strong baseline speaker `M03` (`8.53%` general WER) deteriorated to `89.92%` at `n=10`, and `F03` needed ≥100 clips to beat general Whisper. Deployment should gate personal adapters on validation WER/CER and keep a general-model fallback.
-- **Scope:** Eight speakers, single seed (`42`), small held-out test sets (`12–56` clips), English head-mic read speech — not classroom conversation or clinical validation. **Hold My Turn** is a working feature whose classroom impact remains to be tested with learners.
+### Data Hygiene Discovery & Honest Edge Cases
+- **Eliminating the `F04` CER spike via data hygiene:** In an earlier unfiltered run (2,880 utterances), `F04` showed a `395.00%` CER spike at `n=100` (`results/inference/F04_100_predictions.json`), which we traced to **4 invalid `"xxx"` placeholder labels** (two triggering 130-token greedy repetition loops; excluding them dropped CER to `12.72%`). Filtering `\bxxx\b` and `.jpg`/`.png` prompt filenames in `training/prepare_torgo.py` and retraining all 52 adapters on the cleaned 2,818-utterance manifest eliminated the `F04` spike completely (`29.78% → 25.78%` CER at `n=75`, `26.67%` at `n=100`, `26.22%` at `n=150`).
+- **Strong-baseline edge case (`M03`):** Strong baseline speaker `M03` (`10.00%` general WER) showed slight regression at `n=75` (`10.77%`) before improving to `9.23%` at `n=200`. Deployment therefore gates personal adapters on validation checks and retains a general-model fallback.
+- **Scope:** Eight speakers, single seed (`42`), small held-out test sets (`12–54` clips), English head-mic read speech — not classroom conversation or clinical validation. **Hold My Turn** is a working feature whose classroom impact remains to be tested with learners.
 
 ## Speaker variation at 75 examples
 
-Mean WER decrease 48.52 percentage points, median 28.59, 95% bootstrap interval for the mean [14.46, 96.97]. This descriptive interval uses 20,000 paired resamples of the eight speakers, with seed 42. M01 has a large influence. A single training seed and eight speakers limit generalisation. Run `python -m training.summarize75` to reproduce it. The median paired change differs from subtracting the two marginal medians. Pooled WER requires word counts or aligned predictions for every speaker.
+Mean WER decrease 29.55 percentage points, median 22.10, 95% bootstrap interval for the mean [12.28, 51.98]. This descriptive interval uses 20,000 paired resamples of the eight speakers, with seed 42. A single training seed and eight speakers limit generalisation. Run `python -m training.summarize75` to reproduce it. The median paired change differs from subtracting the two marginal medians. Pooled WER requires word counts or aligned predictions for every speaker.
 
 ## Application evaluation with 40 enrolment clips
 

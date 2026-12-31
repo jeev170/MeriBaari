@@ -184,16 +184,13 @@ def test_whisper_decode_skips_language_for_english_only_model():
 
 
 def test_prepare_torgo_clean_transcript_filters_xxx():
-    """Historical v1 keeps 'xxx' for exact benchmark reproduction; v2 (exclude_xxx=True) filters them."""
+    """Cleaned TORGO protocol rejects bare 'xxx' and image-filename prompts by default."""
     from training.prepare_torgo import clean_transcript
 
-    # Historical v1 protocol
-    assert clean_transcript("xxx", exclude_xxx=False) == "xxx"
-    # Cleaned v2 protocol
-    for bad in ("xxx", "XXX", "  xxx  ", "[sigh] xxx", "[click]", "", "   "):
-        assert clean_transcript(bad, exclude_xxx=True) is None
-    assert clean_transcript("The box contained three sweaters.", exclude_xxx=True) == "The box contained three sweaters."
-    assert clean_transcript("[read] explore", exclude_xxx=True) == "explore"
+    for bad in ("xxx", "XXX", "  xxx  ", "[sigh] xxx", "picture.jpg", "card.PNG", "[click]", "", "   "):
+        assert clean_transcript(bad) is None
+    assert clean_transcript("The box contained three sweaters.") == "The box contained three sweaters."
+    assert clean_transcript("[read] explore") == "explore"
 
 
 def test_trainer_prompt_grouped_split_zero_leakage():

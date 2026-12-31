@@ -139,20 +139,20 @@
     <div class="landing-section" id="results">
       <div class="section-head">
         <div class="section-label">Verified Benchmark · TORGO Dysarthric Speech</div>
-        <h2>Nearly 50% lower word error rate on a laptop GPU.</h2>
-        <p class="muted">Evaluated across all <strong>8 dysarthric TORGO speakers</strong> (2,880 head-mic utterances, 52 independently trained LoRA adapters on <code>whisper-base.en</code>) using leak-free prompt-grouped splits so test sentences are never seen during training.</p>
+        <h2>38% lower word error rate &amp; 40% lower CER on a laptop GPU.</h2>
+        <p class="muted">Evaluated across all <strong>8 dysarthric TORGO speakers</strong> (2,818 cleaned head-mic utterances, 52 independently trained LoRA adapters on <code>whisper-base.en</code>) using leak-free prompt-grouped splits so test sentences are never seen during training.</p>
       </div>
 
       <div class="kpi-grid" style="margin-bottom:20px">
         <div class="kpi">
           <div class="kpi-top"><span class="kpi-lbl">Macro WER (n = 75)</span><span class="kpi-dot"></span></div>
-          <div class="kpi-val">48.7%</div>
-          <div class="kpi-sub">Down from 97.2% (−49.9% rel.)</div>
+          <div class="kpi-val">48.2%</div>
+          <div class="kpi-sub">Down from 77.7% (−38.0% rel.)</div>
         </div>
         <div class="kpi">
           <div class="kpi-top"><span class="kpi-lbl">Macro CER (n = 75)</span><span class="kpi-dot"></span></div>
-          <div class="kpi-val">32.4%</div>
-          <div class="kpi-sub">Down from 63.4% (−48.9% rel.)</div>
+          <div class="kpi-val">29.3%</div>
+          <div class="kpi-sub">Down from 49.1% (−40.4% rel.)</div>
         </div>
         <div class="kpi">
           <div class="kpi-top"><span class="kpi-lbl">Trainable Parameters</span><span class="kpi-dot blue"></span></div>
@@ -162,7 +162,7 @@
         <div class="kpi">
           <div class="kpi-top"><span class="kpi-lbl">Speakers Improved</span><span class="kpi-dot amber"></span></div>
           <div class="kpi-val">8 / 8</div>
-          <div class="kpi-sub">44 / 52 total adapter runs</div>
+          <div class="kpi-sub">47 / 52 total adapter runs</div>
         </div>
       </div>
 
@@ -170,7 +170,7 @@
         <div class="card-header">
           <div>
             <h3>Interactive 8-Speaker TORGO Learning Curve Explorer</h3>
-            <p class="muted" id="spkNote" style="font-size:0.84rem;margin-top:2px">Balanced 8-speaker macro WER (97.19% → 48.66%) and CER (63.39% → 32.39%) across common training sizes.</p>
+            <p class="muted" id="spkNote" style="font-size:0.84rem;margin-top:2px">Balanced 8-speaker macro WER (77.69% → 48.15%) and CER (49.13% → 29.27%) across common training sizes.</p>
           </div>
           <span class="tag ok" id="spkBadge">All 8 Speakers · 52 Runs</span>
         </div>
@@ -194,11 +194,11 @@
               <tr><th>Training Utterances</th><th>Speakers</th><th>Macro WER</th><th>Macro CER</th><th>WER Improved</th><th>CER Improved</th></tr>
             </thead>
             <tbody>
-              <tr><td><strong>0 (General Whisper-base.en)</strong></td><td>8</td><td>97.19%</td><td>63.39%</td><td>—</td><td>—</td></tr>
-              <tr><td>10 utterances</td><td>8</td><td>69.34%</td><td>54.81%</td><td>6 / 8</td><td>6 / 8</td></tr>
-              <tr><td>25 utterances</td><td>8</td><td>57.31%</td><td>49.60%</td><td>6 / 8</td><td>6 / 8</td></tr>
-              <tr><td>50 utterances</td><td>8</td><td>50.87%</td><td>33.84%</td><td>7 / 8</td><td>6 / 8</td></tr>
-              <tr><td><strong>75 utterances (common balanced)</strong></td><td><strong>8</strong></td><td><strong>48.66%</strong></td><td><strong>32.39%</strong></td><td><strong>6 / 8</strong></td><td><strong>7 / 8</strong></td></tr>
+              <tr><td><strong>0 (General Whisper-base.en)</strong></td><td>8</td><td>77.69%</td><td>49.13%</td><td>—</td><td>—</td></tr>
+              <tr><td>10 utterances</td><td>8</td><td>54.81%</td><td>34.71%</td><td>7 / 8</td><td>7 / 8</td></tr>
+              <tr><td>25 utterances</td><td>8</td><td>50.61%</td><td>32.12%</td><td>7 / 8</td><td>6 / 8</td></tr>
+              <tr><td>50 utterances</td><td>8</td><td>47.82%</td><td>30.25%</td><td>7 / 8</td><td>6 / 8</td></tr>
+              <tr><td><strong>75 utterances (common balanced)</strong></td><td><strong>8</strong></td><td><strong>48.15%</strong></td><td><strong>29.27%</strong></td><td><strong>7 / 8</strong></td><td><strong>7 / 8</strong></td></tr>
             </tbody>
           </table>
         </div>
@@ -234,7 +234,7 @@
             <div class="tx-line good"><span>Personal:</span><span>"explore" (0% WER)</span></div>
           </div>
         </div>
-        <p class="muted" style="margin-top:14px;font-size:0.82rem"><strong>Diagnosed failure cases (why "Her Words Only" matters):</strong> Inspecting <code>F04_100_predictions.json</code> showed F04's 395% CER spike came from 2 non-speech <code>xxx</code> clips triggering 130-token greedy repetition loops (<code>"singsingsing..."</code>), and M03 (8.5% general WER) degraded at n=10. Both directly motivate MeriBaari's tap-to-confirm workflow and validation-gated general-model fallback.</p>
+        <p class="muted" style="margin-top:14px;font-size:0.82rem"><strong>Data hygiene &amp; honest edge cases (why "Her Words Only" matters):</strong> Filtering invalid <code>xxx</code> and image-filename prompts eliminated our earlier F04 CER spike completely (<code>395% → 26.67%</code> at n=100), while strong-baseline speaker M03 (10.0% general WER) still showed slight regression at n=75 (10.77%). Both directly motivate MeriBaari's tap-to-confirm workflow and validation-gated general-model fallback.</p>
       </div>
     </div>
 

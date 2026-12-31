@@ -36,24 +36,24 @@ Microphone access needs **https** (or localhost). See `docs/DEPLOYMENT.md`.
     pip install -r requirements-dev.txt && python -m pytest -q      # 61 tests
 Includes 54 web-app/API/security/audio/Whisper-guard/isolation/cancellation/TORGO-hygiene tests plus 7 deterministic split & early-stopping unit tests (`tests/test_splits.py`, `tests/test_early_stopping.py`). End-to-end classroom flow (consent, login, enrol, two-way live Hold My Turn SSE, speak, confirm, deletion, accessibility, security) was verified in Chromium.
 
-## Historical TORGO benchmark results
+## Cleaned TORGO benchmark results
 
 The 75-clip result below measures the research pipeline. The app's 40-clip evaluation is pending. See [evaluation instructions](docs/EVALUATION.md).
-Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, 2,880 valid head-mic utterances, 172 min of audio) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari_FM_EarlyStopping.ipynb`, and `results/`.
+Evaluated across **all 8 dysarthric TORGO speakers** (`F01, F03, F04, M01–M05`, **2,818 cleaned head-mic utterances** excluding `"xxx"` and image-filename prompts) with **52 independently trained LoRA adapters** on `openai/whisper-base.en` (`r=8`, `alpha=16`, **294,912 trainable parameters = 0.4046%** of base model, deterministic prompt-grouped 80/10/10 split, seed 42, RTX 4050 6 GB laptop GPU). See `docs/EVALUATION.md`, `MeriBaari.ipynb`, and `results/`.
 
 ![8-Speaker Macro WER and CER Learning Curve](results/graphs/macro_wer_cer_curve.png)
 
 | Training utterances (`n`) | Speakers | Macro WER (%) | Macro CER (%) | WER Improved | CER Improved |
 |---:|---:|---:|---:|---:|---:|
-| 0 (General `whisper-base.en`) | 8 | 97.19% | 63.39% | — | — |
-| 10 | 8 | 69.34% | 54.81% | 6 / 8 | 6 / 8 |
-| 25 | 8 | 57.31% | 49.60% | 6 / 8 | 6 / 8 |
-| 50 | 8 | 50.87% | 33.84% | 7 / 8 | 6 / 8 |
-| **75 (common balanced size)** | **8** | **48.66%** | **32.39%** | **6 / 8** | **7 / 8** |
+| 0 (General `whisper-base.en`) | 8 | 77.69% | 49.13% | — | — |
+| 10 | 8 | 54.81% | 34.71% | 7 / 8 | 7 / 8 |
+| 25 | 8 | 50.61% | 32.12% | 7 / 8 | 6 / 8 |
+| 50 | 8 | 47.82% | 30.25% | 7 / 8 | 6 / 8 |
+| **75 (common balanced size)** | **8** | **48.15%** | **29.27%** | **7 / 8** | **7 / 8** |
 
-- **Relative reduction at `n = 75`:** **−49.93% macro WER** (`97.19% → 48.66%`) and **−48.90% macro CER** (`63.39% → 32.39%`); **median WER** dropped **`92.15% → 51.30%`**; excluding outlier `M01`, 7-speaker macro WER still dropped **`72.29% → 45.62%`** (**−36.90% relative**). Across all 52 adapters, **44 / 52** improved WER.
-- **At each speaker's largest tested subset (`75–400` utterances):** **8 / 8 speakers improved WER** (macro WER **45.04%**), including `M01` (`271.43% → 67.14%` at `n=200`; best `64.29%` at `n=150`), `M05` (`109.23% → 33.85%` at `n=200`), and `F01` (`94.74% → 47.37%` at `n=75`).
-- **Honest failure cases:** Strong baseline speaker `M03` (`8.53%` general WER) degraded sharply at `n=10` (`89.92%`), `F03` needed ≥100 clips to beat baseline, and `F04` exhibited CER spikes at `n=100/150` despite lower WER — reinforcing why MeriBaari uses **Her Words Only (`POST /api/confirm`)** and retains a general-model fallback.
+- **Relative reduction at `n = 75`:** **−38.02% macro WER** (`77.69% → 48.15%`, 95% paired bootstrap CI `[12.28, 51.98]` pp) and **−40.42% macro CER** (`49.13% → 29.27%`); **median speaker WER** dropped **`90.88% → 50.25%`**. Across all 52 adapters, **47 / 52** improved WER and **44 / 52** improved CER.
+- **At each speaker's largest tested subset (`75–400` utterances):** **8 / 8 speakers improved WER** (macro WER **45.89%**), including `M05` (`140.37% → 37.27%` at `n=200`), `F01` (`100.00% → 58.33%` at `n=75`), `M01` (`92.42% → 62.12%` at `n=200`; `48.48%` at `n=100`), and `F03` (`41.73% → 29.92%` at `n=400`).
+- **Data hygiene & honest edge cases:** Cleaning `"xxx"` and `.jpg`/`.png` prompt artifacts eliminated the earlier `F04` CER spike (`395% → 26.67%` at `n=100`, `185% → 26.22%` at `n=150`). Strong baseline speaker `M03` (`10.00%` general WER) still showed slight small-data regression (`10.77%` at `n=75`), reinforcing why MeriBaari uses **Her Words Only (`POST /api/confirm`)** and validation-gated adaptation.
 
 ## Deploy (HTTPS required for microphones)
 MeriBaari uses persistent SQLite storage, `ffmpeg`, and Server-Sent Events (`/events`), so deploy it as a Docker container rather than serverless functions:

@@ -48,7 +48,7 @@ card(s, 0.65, 2.42, 5.85, 4.45, "Who Are Dysarthric Learners?",
   "• Because fine-motor control is often affected too, typing fast on a keyboard is tiring — spoken voice remains their most natural channel.",
   TEAL);
 card(s, 6.8, 2.42, 5.88, 4.45, "How They Are Ignored & Affected",
-  "• Ignored by mainstream AI: Speech tools are trained on typical voices and break down on atypical speech (97.19% baseline Whisper WER on TORGO).\n\n" +
+  "• Ignored by mainstream AI: Speech tools are trained on typical voices and break down on atypical speech (77.69% baseline Whisper WER on cleaned TORGO).\n\n" +
   "• Skipped by classroom pacing: Oral Q&A moves in 3–5 seconds; when a learner needs 15–30 seconds to speak, the class unintentionally moves on.\n\n" +
   "• The hidden cost: Learned silence, social isolation, and unfair grading where participation reflects speech speed instead of actual knowledge.",
   AMBER);
@@ -56,7 +56,7 @@ s.addNotes("Explain clearly why we chose dysarthric learners: intact intelligenc
 
 // 3 Problem Breakdown
 s = light(); title(s, "The Classroom Breakdown: She Knows the Answer. Class Moves On.");
-card(s, 0.65, 1.5, 3.85, 5.0, "Not understood", "General speech tools are trained on typical speech. For students with dysarthria (including cerebral palsy), generic Whisper-base.en averaged 97.19% WER across our 8 TORGO speakers.", AMBER);
+card(s, 0.65, 1.5, 3.85, 5.0, "Not understood", "General speech tools are trained on typical speech. For students with dysarthria (including cerebral palsy), generic Whisper-base.en averaged 77.69% WER across our 8 TORGO speakers.", AMBER);
 card(s, 4.74, 1.5, 3.85, 5.0, "Hard to type", "Motor impairments often make typing slow or exhausting, and generic AAC symbol boards strip away a learner's own spontaneous words.", BLUE);
 card(s, 8.83, 1.5, 3.85, 5.0, "Not given time", "Even accurate recognition arrives late. By the time she speaks and checks a transcript, the teacher has already moved to the next topic.", TEAL);
 s.addNotes("Difficulty being understood is not difficulty learning.");
@@ -132,17 +132,17 @@ card(s, 0.65, 1.48, 5.85, 5.15, "GenAI Models & Components Used",
   TEAL);
 card(s, 6.8, 1.48, 5.88, 5.15, "Data Sources & Processing Pipeline",
   "• Research Dataset: TORGO public English dysarthric speech corpus (non-commercial research terms) — all 8 dysarthric speakers (F01, F03, F04, M01–M05; controls FC/MC excluded).\n\n" +
-  "• Preprocessing & Quality Gates: Head-mic recordings converted via ffmpeg to 16 kHz mono 16-bit WAV. 2,880 valid utterances (172.16 min); 118 invalid/short/missing excluded.\n\n" +
+  "• Preprocessing & Quality Gates: Head-mic recordings converted via ffmpeg to 16 kHz mono 16-bit WAV. 2,818 cleaned valid utterances (excluding 'xxx' & image-filename prompts).\n\n" +
   "• Leak-Free Split Protocol (seed 42): Normalised exact prompt groups assigned wholly to 80/10/10 train/val/test splits (zero prompt overlap, SHA-256 manifest digest, 7 unit tests).\n\n" +
   "• Training Efficiency: FP16 AMP + gradient checkpointing + patience-8 early stopping on a single 6 GB RTX 4050 laptop GPU.",
   BLUE);
 
 // 8 Verified Benchmark Results (Main Chart Slide)
 s = light(); title(s, "Verified TORGO Results: 8 Speakers, 52 LoRA Adapters");
-kpi(s, 0.65, 1.28, 2.85, 1.38, "48.66%", "Macro WER (n = 75)", "Down from 97.19% (-49.9% rel.)", TEAL);
-kpi(s, 3.7, 1.28, 2.85, 1.38, "32.39%", "Macro CER (n = 75)", "Down from 63.39% (-48.9% rel.)", TEAL);
+kpi(s, 0.65, 1.28, 2.85, 1.38, "48.15%", "Macro WER (n = 75)", "Down from 77.69% (-38.0% rel.)", TEAL);
+kpi(s, 3.7, 1.28, 2.85, 1.38, "29.27%", "Macro CER (n = 75)", "Down from 49.13% (-40.4% rel.)", TEAL);
 kpi(s, 6.75, 1.28, 2.85, 1.38, "0.40%", "Trainable Params", "294,912 LoRA weights · 6 GB GPU", BLUE);
-kpi(s, 9.8, 1.28, 2.85, 1.38, "44 / 52", "Adapters Improved", "8 / 8 improved at largest subset", AMBER);
+kpi(s, 9.8, 1.28, 2.85, 1.38, "47 / 52", "Adapters Improved", "8 / 8 improved at largest subset", AMBER);
 s.addImage({ path: path.join(GRAPHS, "macro_wer_cer_curve.png"), x: 0.65, y: 2.85, w: 12.0, h: 4.18 });
 
 // 9 Per-Speaker Gains, Real Held-Out Transcripts, & Diagnosed Failure Cases
@@ -156,14 +156,14 @@ const tblRows = [
     { text: "Largest n WER", options: { bold: true, fill: { color: NAVY }, color: WHITE } },
     { text: "Key Observation", options: { bold: true, fill: { color: NAVY }, color: WHITE } }
   ],
-  ["F01", "12", "94.74%", "47.37%", "47.37% (75)", "Cut in half in 50 clips (1.8 min audio)"],
-  ["F03", "56", "55.88%", "59.80%", "49.02% (400)", "Needs >=100 clips; negative transfer <100"],
-  ["F04", "25", "50.98%", "33.33%", "43.14% (150)", "31.37% at n=50; 395% CER -> 12.72% w/o 4 'xxx'"],
-  ["M01", "37", "271.43%", "70.00%", "67.14% (200)", "Massive gain (64.29% at n=150, -76% rel.)"],
-  ["M02", "40", "89.55%", "55.22%", "47.76% (200)", "Steady gain with more recordings"],
-  ["M03", "41", "8.53%", "8.53%", "7.75% (200)", "Strong baseline; n=10 degraded to 89.9%"],
-  ["M04", "29", "97.14%", "74.29%", "64.29% (200)", "Consistent drop at larger sizes"],
-  ["M05", "48", "109.23%", "40.77%", "33.85% (200)", "Strong gain even at 10 clips (56.2%)"]
+  ["F01", "12", "100.00%", "58.33%", "58.33% (75)", "41.7 pp drop in just 25-75 clips"],
+  ["F03", "54", "41.73%", "33.86%", "29.92% (400)", "Improved at every subset (n=10..400)"],
+  ["F04", "25", "53.33%", "44.44%", "44.44% (150)", "Cleaned 'xxx' -> CER 29.8% to 25.8%"],
+  ["M01", "37", "92.42%", "56.06%", "62.12% (200)", "Strong gain (48.48% WER at n=100)"],
+  ["M02", "41", "89.33%", "64.00%", "56.00% (200)", "Steady gain with more recordings"],
+  ["M03", "41", "10.00%", "10.77%", "9.23% (200)", "Strong baseline; slight n=75 dip"],
+  ["M04", "28", "94.34%", "75.47%", "69.81% (200)", "Consistent drop at larger sizes"],
+  ["M05", "48", "140.37%", "42.24%", "37.27% (200)", "Massive gain even at 10 clips"]
 ];
 s.addTable(tblRows, {
   x: 0.65, y: 1.35, w: 12.0, rowH: 0.41, fontFace: BF, fontSize: 12.2, color: INK,
@@ -171,7 +171,7 @@ s.addTable(tblRows, {
   colW: [1.0, 0.85, 1.48, 1.32, 1.75, 5.6]
 });
 s.addShape(pres.ShapeType.roundRect, { x: 0.65, y: 5.4, w: 12.0, h: 1.62, fill: { color: "FFFBEB" }, line: { color: AMBER, width: 1.2 }, rectRadius: 0.12 });
-s.addText("Real Held-Out Transcripts (M05, unseen test) & Diagnosed Failure Cases:\n• \"The box contained three sweaters.\" → General: \"contains three few letters\" | Personalised: \"The box contained three sweaters.\" (0% WER)\n• \"I looked up and noticed two old men.\" → General: \"I licked up and looked at the old men.\" | Personalised: Exact match (0% WER)\n• Diagnosed F04 CER spike: 4 invalid 'xxx' labels (2 hit 130-token loops); excluding them drops the same model's CER from 395.0% → 12.72% (vs. 16.67% general) → motivates no_repeat_ngram_size=3, data hygiene & Her Words Only; M03 (n=10) motivates WER and CER checks.", {
+s.addText("Real Held-Out Transcripts (M05, unseen test) & Data Hygiene Findings:\n• \"The box contained three sweaters.\" → General: \"contains three few letters\" | Personalised: \"The box contained three sweaters.\" (0% WER)\n• \"I looked up and noticed two old men.\" → General: \"I licked up and looked at the old men.\" | Personalised: Exact match (0% WER)\n• Data hygiene payoff: Filtering invalid 'xxx' & image-filename labels eliminated F04's earlier 395% CER spike (now 25.8% CER); 95% paired bootstrap CI at n=75: [12.3, 52.0] pp WER drop. Strong baseline M03 (10.0%) motivates validation gating.", {
   x: 0.82, y: 5.48, w: 11.66, h: 1.46, fontFace: BF, fontSize: 12.0, color: "78350F", margin: 0, valign: "middle", isTextBox: true
 });
 
@@ -198,7 +198,7 @@ s.addText([
 s = dark();
 s.addText("When a student has something to say,\nthe classroom should wait, listen and understand.", { x: 0.8, y: 1.95, w: 11.7, h: 2.2, fontFace: HF, fontSize: 38, bold: true, color: WHITE, margin: 0, isTextBox: true });
 s.addText("MeriBaari", { x: 0.8, y: 4.55, w: 11.7, h: 0.8, fontFace: HF, fontSize: 32, bold: true, color: AMBER, margin: 0, isTextBox: true });
-s.addText("61 Passing Tests  |  8-Speaker TORGO Benchmark (-49.9% Rel. WER)  |  1-Click Live /demo  |  Docker & Render Ready", { x: 0.8, y: 5.55, w: 11.7, h: 0.5, fontFace: BF, fontSize: 15.5, color: "CBD5E1", margin: 0, isTextBox: true });
+s.addText("61 Passing Tests  |  Cleaned 8-Speaker TORGO (-38% WER / -40% CER)  |  1-Click Live /demo  |  Docker & Render Ready", { x: 0.8, y: 5.55, w: 11.7, h: 0.5, fontFace: BF, fontSize: 15.5, color: "CBD5E1", margin: 0, isTextBox: true });
 s.addText("GHCI 27 Hackathon — Problem Statement 2: Accessible Learning", { x: 0.8, y: 6.2, w: 11.7, h: 0.4, fontFace: BF, fontSize: 13.5, color: "94A3B8", margin: 0, isTextBox: true });
 
 pres.writeFile({ fileName: process.argv[2] || path.join(__dirname, "MeriBaari_Deck.pptx") }).then(() => console.log("Written 13-slide MeriBaari_Deck.pptx"));

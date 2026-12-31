@@ -5,7 +5,7 @@ from pathlib import Path
 from collections import Counter
 
 
-def clean_transcript(text, exclude_xxx=False):
+def clean_transcript(text, exclude_xxx=True):
     text = text.strip()
 
     # Remove bracketed instructions and annotations
@@ -14,18 +14,16 @@ def clean_transcript(text, exclude_xxx=False):
     # Remove unnecessary whitespace
     text = re.sub(r"\s+", " ", text).strip()
 
-    # Reject empty or non-lexical transcripts.
-    # Historical v1 protocol (used for the published 52-run TORGO benchmark) kept bare 'xxx';
-    # pass exclude_xxx=True (--exclude-xxx) for the cleaned v2 protocol.
+    # Reject empty, non-lexical, or TORGO placeholder ('xxx') / image-filename transcripts
     if not text or not re.search(r"[A-Za-z]", text):
         return None
-    if exclude_xxx and re.fullmatch(r"x+", text, flags=re.IGNORECASE):
+    if exclude_xxx and re.search(r"\bxxx\b|\.(jpe?g|png)\b", text, re.I):
         return None
 
     return text
 
 
-def prepare_dataset(root, output, mic, exclude_xxx=False):
+def prepare_dataset(root, output, mic, exclude_xxx=True):
     import pandas as pd
     import soundfile as sf
 
@@ -143,9 +141,9 @@ if __name__ == "__main__":
         choices=["wav_headMic", "wav_arrayMic"]
     )
     parser.add_argument(
-        "--exclude-xxx",
+        "--include-xxx",
         action="store_true",
-        help="Cleaned v2 protocol: exclude bare 'xxx' unintelligible TORGO placeholders (omit for historical v1 reproduction)."
+        help="Legacy option: keep bare 'xxx' / image-filename transcripts (excluded by default)."
     )
 
     args = parser.parse_args()
@@ -154,5 +152,5 @@ if __name__ == "__main__":
         args.root,
         args.out,
         args.mic,
-        exclude_xxx=args.exclude_xxx,
+        exclude_xxx=not args.include_xxx,
     )
