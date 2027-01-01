@@ -2,7 +2,6 @@
 
 Personalised speech recognition and **Hold My Turn** for students with dysarthria, including many with
 cerebral palsy. 
-GHCI 27 Hackathon, Problem Statement 2: Accessible Learning.
 
 A student knows the answer but classmates cannot understand her speech, and by the time she is heard the
 lesson has moved on. MeriBaari addresses both: it **learns her voice**, and it **asks the class to wait**.
